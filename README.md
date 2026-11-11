@@ -9,7 +9,7 @@ MDV (LVB, S-Bahn, Regionalbus) wird für jeden der 63 Ortsteile berechnet, wie w
 [![License: MIT](https://img.shields.io/badge/license-MIT-1baf7a)](LICENSE)
 
 > **Stand:** Schritt 4 von 6 (November 2026). Die 30-Minuten-Reichweite ist für alle
-> 63 Ortsteile gerechnet und der Heimweg aus den acht Ausgehvierteln bei
+> 63 Ortsteile gerechnet, dazu ein Tagesgang über jede Stunde und der Heimweg aus den acht Ausgehvierteln bei
 > Nacht. Offen sind die Prüfung gegen die Fahrplanauskunft und der Bericht. Unabhängiges
 > Studienprojekt, nicht im Auftrag der Stadt, der LVB oder des MDV.
 
@@ -35,12 +35,12 @@ because it addresses the city of Leipzig.
 | 2 | Ortsteile, Einwohner und Startpunkte; Fußwege zu den Halten (`python -m anbindung.access`) | fertig |
 | 3 | Reisezeit-Rechner: Wohin kommt man von einem Punkt in 30 Minuten, mit Umsteigen? (`python -m anbindung.reach`) | fertig |
 | 4 | Kennzahlen je Ortsteil für die drei Zeitfenster, Karten und Rangliste (`python -m anbindung.reach`) | fertig |
-| 4a | Tagesgang: dieselbe Kennzahl für jede Stunde von Dienstag, Samstag und Sonntag (`python -m anbindung.reach tagesgang`) | in Arbeit |
+| 4a | Tagesgang: dieselbe Kennzahl für jede Stunde von Dienstag, Samstag und Sonntag (`python -m anbindung.reach tagesgang`) | fertig |
 | 4b | Ausgehviertel: Heimweg bei Nacht, Nachholbedarf ohne Fahrgastzählung (`python -m anbindung.heimweg`) | fertig |
 | 5 | Prüfung von Hand: Stichproben gegen die Fahrplanauskunft | offen |
 | 6 | Bericht als PDF für Laien und interaktive Karte | offen |
 
-## Auf einen Blick: fünf Schaubilder
+## Auf einen Blick: vier Schaubilder
 
 Tag steht auf hellen Karten, Nacht auf dunklen. Erzeugt mit `python -m anbindung.schaubilder`.
 
@@ -59,6 +59,11 @@ Stunde gefahren wird, in beiden Karten im selben Maßstab.
 
 **Rennen.** Vier Heimwege aus den Ausgehvierteln in der Nacht am Wochenende, jeder mit vier
 Arten, nach Hause zu kommen (mehr dazu im Abschnitt zu den Ausgehvierteln).
+
+![Rangliste der 63 Ortsteile am Samstagnachmittag und in der Nacht auf Sonntag, mit den größten Auf- und Absteigern](results/figures/rangwechsel.png)
+
+**Rangwechsel.** Der Platz jedes Ortsteils am Samstagnachmittag und in der Nacht auf Sonntag;
+farbig die größten Auf- und Absteiger.
 
 ## Ergebnis: Wie weit kommt man in 30 Minuten?
 
@@ -88,6 +93,36 @@ Je Ortsteil ist sie der Durchschnitt über seine Einwohner.
 ![Alle 63 Ortsteile nach Reichweite sortiert, mit den Werten für Tag, Sonntag und Nacht](results/figures/reichweite_rangliste.png)
 
 Alle Werte je Ortsteil stehen in [`results/tables/reichweite.csv`](results/tables/reichweite.csv).
+
+## Tagesgang: jede Stunde von Dienstag, Samstag und Sonntag
+
+![Drei Kurven: erreichbare Einwohner in 30 Minuten für jede Stunde am Dienstag, Samstag und Sonntag, spontan und nach Fahrplan](results/figures/tagesgang.png)
+
+Dieselbe Kennzahl für jede Stunde, in zwei Lesarten. „Spontan“: Man geht los, wann man will;
+ein Ziel zählt, wenn es bei mehr als der Hälfte der Starts der Stunde klappt. „Nach Fahrplan“:
+Man richtet sich nach der Abfahrt; ein Ziel zählt, wenn es bei mindestens einem Start der Stunde
+klappt.
+
+| Erreichbare Einwohner im Schnitt | Dienstag | Samstag | Sonntag |
+|---|---|---|---|
+| beste Stunde, spontan | 144.622 (17 Uhr) | 141.794 (10 Uhr) | 125.275 (19 Uhr) |
+| schwächste Stunde, spontan | 49.872 (2 Uhr) | 54.349 (3 Uhr) | 53.621 (3 Uhr) |
+| 0 bis 4 Uhr im Mittel, spontan | 55.054 | 58.800 | 58.603 |
+| 0 bis 4 Uhr im Mittel, nach Fahrplan | 121.026 | 140.153 | 140.071 |
+| 12 bis 16 Uhr im Mittel, spontan | 142.528 | 141.585 | 123.870 |
+| 12 bis 16 Uhr im Mittel, nach Fahrplan | 211.900 | 219.943 | 205.459 |
+
+Zum Vergleich: Ganz ohne Bus und Bahn erreicht man zu Fuß 49.872 Menschen.
+
+- **Dienstags bringt der Nahverkehr in den Stunden ab 1 und 2 Uhr spontan höchstens 5 % mehr als die eigenen Füße.**
+- **Nachts lohnt der Blick auf den Fahrplan am meisten.** Zwischen 0 und 4 Uhr erreicht man
+  am Dienstag nach Fahrplan das 2,2-Fache der spontanen Reichweite, mittags das 1,5-Fache.
+- **Am Wochenende ist die Nacht besser als unter der Woche,** jedenfalls für alle, die sich
+  nach dem Fahrplan richten: 140.071 erreichbare Menschen in der Nacht auf Sonntag gegen
+  121.026 in der Nacht auf Dienstag.
+
+Die Werte je Stunde stehen in [`results/tables/tagesgang_stadt.csv`](results/tables/tagesgang_stadt.csv),
+je Ortsteil in [`results/tables/tagesgang_ortsteile.csv`](results/tables/tagesgang_ortsteile.csv).
 
 ## Ausgehviertel: Kommt man nachts nach Hause?
 
@@ -266,7 +301,7 @@ python -m anbindung.access            # Weg zur Haltestelle
 python -m anbindung.reach             # Reichweite in 30 Minuten je Ortsteil (rund 5 Minuten)
 python -m anbindung.reach tagesgang   # Reichweite für jede Stunde (rund eine Stunde)
 python -m anbindung.heimweg           # Ausgehviertel und Heimweg bei Nacht
-python -m anbindung.schaubilder       # fünf Schaubilder für den Bericht
+python -m anbindung.schaubilder       # vier Schaubilder für den Bericht
 pytest
 ```
 
