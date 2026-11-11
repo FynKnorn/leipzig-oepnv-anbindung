@@ -55,18 +55,7 @@ def _card(fig, rect: tuple[float, float, float, float], theme: dict, pad: float 
     return ax
 
 
-def _title(fig, kicker: str, title: str, subtitle: str, x: float = 0.03, top: float = 0.975,
-           width: int = 80) -> float:
-    """Der Kopf eines Schaubilds: kleine Dachzeile (was ist das?), Überschrift (was kommt
-    heraus?), Erklärzeile (wie liest man es?). Zurück kommt der untere Rand des Kopfes."""
-    line = 1 / 72 / fig.get_size_inches()[1]  # ein Punkt Schrifthöhe als Anteil der Abbildung
-    head, body = textwrap.fill(title, width), textwrap.fill(subtitle, int(width * 1.5))
-    fig.text(x, top, kicker.upper(), fontsize=8.5, fontweight=600, color=BLUE, va="top")
-    y = top - 19 * line
-    fig.text(x, y, head, fontsize=17, fontweight="bold", va="top", linespacing=1.15)
-    y -= (17 * 1.34 * (head.count("\n") + 1) + 6) * line
-    fig.text(x, y, body, fontsize=10, color=SECONDARY, va="top", linespacing=1.45)
-    return y - 10 * 1.45 * (body.count("\n") + 1) * line
+_title = plots.title_block
 
 
 def _halo(theme: dict) -> list:

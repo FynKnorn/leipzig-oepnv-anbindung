@@ -84,11 +84,19 @@ def save(fig: plt.Figure, name: str) -> Path:
     return path
 
 
-def _heading(fig: plt.Figure, title: str, subtitle: str, x: float, y: float, width: int) -> None:
-    fig.text(x, y, textwrap.fill(title, width), fontsize=16, fontweight="bold", va="top",
-             linespacing=1.15)
-    fig.text(x, y - 0.075, textwrap.fill(subtitle, int(width * 1.55)), fontsize=10,
-             color=SECONDARY, va="top", linespacing=1.4)
+def title_block(fig: plt.Figure, kicker: str, title: str, subtitle: str, x: float = 0.03,
+                top: float = 0.975, width: int = 80) -> float:
+    """Der Kopf jeder Abbildung: kleine Dachzeile (was ist das?), Überschrift (was kommt
+    heraus?), Erklärzeile (wie liest man es?). Zurück kommt der untere Rand des Kopfes als
+    Anteil der Abbildungshöhe, damit sich alles darunter danach richten kann."""
+    line = 1 / 72 / fig.get_size_inches()[1]  # ein Punkt Schrifthöhe als Anteil der Abbildung
+    head, body = textwrap.fill(title, width), textwrap.fill(subtitle, int(width * 1.5))
+    fig.text(x, top, kicker.upper(), fontsize=8.5, fontweight=600, color=BLUE, va="top")
+    y = top - 19 * line
+    fig.text(x, y, head, fontsize=17, fontweight="bold", va="top", linespacing=1.15)
+    y -= (17 * 1.34 * (head.count("\n") + 1) + 6) * line
+    fig.text(x, y, body, fontsize=10, color=SECONDARY, va="top", linespacing=1.45)
+    return y - 10 * 1.45 * (body.count("\n") + 1) * line
 
 
 def _tiles(fig: plt.Figure, items: list[tuple[str, str]], x0: float, y: float, width: float,
@@ -115,23 +123,21 @@ def stop_access(cells: pd.DataFrame, districts: gpd.GeoDataFrame) -> Path:
     far = {w: 100 - share(cells[cells["window"] == w], config.MAX_WALK_MIN) for w in windows}
     residents = cells.loc[cells["window"] == windows[0], "residents"].sum()
 
-    fig, axes = plt.subplots(1, 3, figsize=(13, 7.0))
-    fig.subplots_adjust(left=0.03, right=0.97, top=0.63, bottom=0.085, wspace=0.04)
-    _heading(
-        fig,
-        f"Tagsüber haben {de(near['tagsüber'])} % der Leipziger eine Abfahrt vor der Tür, "
-        f"nachts {de(near['nachts'])} %",
-        "Fußweg von jeder bewohnten 100-m-Zelle zum nächsten Halt, an dem im Zeitfenster "
-        "mindestens ein Bus oder eine Bahn abfährt. Gehzeit geschätzt aus der Luftlinie "
-        f"({de(config.WALK_SPEED_M_PER_MIN * 60 / 1000, 1)} km/h, Umwegfaktor "
-        f"{de(config.WALK_DETOUR, 1)}).",
-        0.03, 0.97, 78)
+    fig, axes = plt.subplots(1, 3, figsize=(13, 7.5))
+    below = title_block(
+        fig, "Weg zur Haltestelle · zu Fuß zur nächsten Abfahrt",
+        f"Abfahrt in fünf Gehminuten: tagsüber für {de(near['tagsüber'])} % der Leipziger, "
+        f"nachts für {de(near['nachts'])} %",
+        "So liest man das Bild: Jeder Punkt ist eine bewohnte 100-m-Zelle. Die Farbe zeigt den "
+        "Fußweg zum nächsten Halt, an dem im Zeitfenster mindestens ein Bus oder eine Bahn abfährt "
+        "(Gehzeit aus der Luftlinie geschätzt).")
     _tiles(fig, [
         (f"{de(near['tagsüber'], 1)} %", "tagsüber in 5 Gehminuten"),
         (f"{de(near['Wochenende'], 1)} %", "sonntags in 5 Gehminuten"),
         (f"{de(near['nachts'], 1)} %", "nachts in 5 Gehminuten"),
         (de(residents * far["nachts"] / 100), "Menschen nachts ohne Abfahrt in Gehweite"),
-    ], 0.03, 0.80, 0.94)
+    ], 0.03, below - 0.03, 0.94)
+    fig.subplots_adjust(left=0.03, right=0.97, top=below - 0.18, bottom=0.085, wspace=0.04)
 
     outline = districts.dissolve()
     for ax, window in zip(axes, windows):
@@ -174,18 +180,18 @@ def reach_example(cells: gpd.GeoDataFrame, districts: gpd.GeoDataFrame, origin: 
     total = cells["residents"].sum()
     reached = {w: cells.loc[np.isfinite(m), "residents"].sum() for w, m in minutes.items()}
 
-    fig, axes = plt.subplots(1, 3, figsize=(13, 7.0))
-    fig.subplots_adjust(left=0.03, right=0.97, top=0.63, bottom=0.085, wspace=0.04)
-    _heading(
-        fig,
-        f"Von {label.split(' (')[0]} erreicht man tagsüber in 30 Minuten "
+    fig, axes = plt.subplots(1, 3, figsize=(13, 7.5))
+    below = title_block(
+        fig, f"Beispiel · 30 Minuten ab {label.split(' (')[0]}",
+        f"Von {label.split(' (')[0]} erreicht man in 30 Minuten tagsüber "
         f"{de(reached['tagsüber'])} Leipziger, nachts {de(reached['nachts'])}",
-        f"Start: {label}. Reisezeit von Tür zu Tür zu jeder bewohnten 100-m-Zelle: Fußweg, "
-        "Warten, Fahren mit Umsteigen, Fußweg. Gezeigt ist die übliche Zeit, der Median über "
-        f"Starts alle {config.START_STEP_MIN} Minuten im Zeitfenster.",
-        0.03, 0.97, 78)
+        f"So liest man das Bild: Start ist {label}. Blau sind alle bewohnten Orte, die man von "
+        "dort in höchstens 30 Minuten von Tür zu Tür erreicht (Fußweg, Warten, Fahren mit "
+        "Umsteigen, Fußweg). Gezeigt ist die übliche Zeit: der Median über Starts alle "
+        f"{config.START_STEP_MIN} Minuten.")
     _tiles(fig, [(de(reached[w]), f"Einwohner erreichbar, {w} ({de(100 * reached[w] / total)} %)")
-                 for w in ("tagsüber", "Wochenende", "nachts")], 0.03, 0.80, 0.94)
+                 for w in ("tagsüber", "Wochenende", "nachts")], 0.03, below - 0.03, 0.94)
+    fig.subplots_adjust(left=0.03, right=0.97, top=below - 0.18, bottom=0.085, wspace=0.04)
 
     outline = districts.dissolve()
     for ax, (window, values) in zip(axes, minutes.items()):
@@ -233,19 +239,18 @@ def reach_maps(cells: gpd.GeoDataFrame, districts: gpd.GeoDataFrame, reached: pd
     """Drei Karten: Wie viele Leipziger erreicht man von jeder bewohnten Zelle in 30 Minuten?"""
     use_style()
     mean = _city_mean(cells, reached)
-    fig, axes = plt.subplots(1, 3, figsize=(13, 7.0))
-    fig.subplots_adjust(left=0.03, right=0.97, top=0.63, bottom=0.085, wspace=0.04)
-    _heading(
-        fig,
-        f"In 30 Minuten erreicht man tagsüber {de(round(mean['tagsüber'], -3))} "
-        f"Leipziger, nachts {de(round(mean['nachts'], -3))}",
-        "Für jede bewohnte 100-m-Zelle: Wie viele Einwohner wohnen in 30 Minuten Reichweite von "
-        "Tür zu Tür? Ein Ziel zählt, wenn es bei mehr als der Hälfte der Starts im Zeitfenster "
-        f"klappt (Start alle {config.START_STEP_MIN} Minuten).",
-        0.03, 0.97, 78)
+    fig, axes = plt.subplots(1, 3, figsize=(13, 7.5))
+    below = title_block(
+        fig, "Reichweite · 30 Minuten von Tür zu Tür",
+        f"In 30 Minuten erreicht man tagsüber {de(round(mean['tagsüber'], -3))} Leipziger, "
+        f"nachts {de(round(mean['nachts'], -3))}",
+        "So liest man das Bild: Je dunkler ein Ort, desto mehr Leipziger wohnen von dort aus in "
+        "30 Minuten Reichweite. Orange Orte erreichen weniger als 10.000. Ein Ziel zählt, wenn es "
+        "bei mehr als der Hälfte der Startzeiten im Zeitfenster klappt.")
     total = cells["residents"].sum()
     _tiles(fig, [(de(round(mean[w], -2)), f"im Schnitt erreichbar, {w} ({de(100 * mean[w] / total)} % der Stadt)")
-                 for w in ("tagsüber", "Wochenende", "nachts")], 0.03, 0.80, 0.94)
+                 for w in ("tagsüber", "Wochenende", "nachts")], 0.03, below - 0.03, 0.94)
+    fig.subplots_adjust(left=0.03, right=0.97, top=below - 0.18, bottom=0.085, wspace=0.04)
 
     outline = districts.dissolve()
     for ax, window in zip(axes, reached.columns):
@@ -280,16 +285,16 @@ def reach_ranking(table: pd.DataFrame) -> Path:
               ("erreichbar_wochenende", AQUA, "Wochenende (Sonntag, 10 bis 12 Uhr)"),
               ("erreichbar_nachts", ORANGE, "nachts (Dienstag, 1 bis 3 Uhr)")]
 
-    fig, ax = plt.subplots(figsize=(8.6, 14.2))
-    fig.subplots_adjust(left=0.30, right=0.95, top=0.885, bottom=0.075)
+    fig, ax = plt.subplots(figsize=(8.6, 14.4))
     factor = best["erreichbar_tagsüber"] / worst["erreichbar_tagsüber"]
-    fig.text(0.04, 0.985, textwrap.fill(
+    below = title_block(
+        fig, "Rangliste · alle 63 Ortsteile",
         f"Im Ortsteil {best['ortsteil']} erreicht man {de(factor)}-mal so viele Menschen wie "
-        f"in {worst['ortsteil']}", 52), fontsize=16, fontweight="bold", va="top", linespacing=1.15)
-    fig.text(0.04, 0.94, textwrap.fill(
-        "Einwohner Leipzigs in 30 Minuten Reichweite von Tür zu Tür, Durchschnitt über die "
-        "Einwohner des Ortsteils. Sortiert nach dem Wert tagsüber.", 88),
-        fontsize=10, color=SECONDARY, va="top", linespacing=1.4)
+        f"in {worst['ortsteil']}",
+        "So liest man das Bild: Jede Zeile ist ein Ortsteil, jeder Punkt die Zahl der Leipziger in "
+        "30 Minuten Reichweite von Tür zu Tür (Durchschnitt über die Einwohner des Ortsteils). "
+        "Sortiert nach dem Wert tagsüber.", x=0.04, width=54)
+    fig.subplots_adjust(left=0.30, right=0.95, top=below - 0.032, bottom=0.075)
 
     rows = np.arange(len(table))
     ax.hlines(rows, table["erreichbar_nachts"] / 1000, table["erreichbar_tagsüber"] / 1000,
@@ -308,7 +313,7 @@ def reach_ranking(table: pd.DataFrame) -> Path:
     for side in ("top", "right", "left"):
         ax.spines[side].set_visible(False)
     ax.spines["bottom"].set_color(AXIS)
-    fig.legend(loc="upper left", bbox_to_anchor=(0.03, 0.915), ncol=3, fontsize=8.5,
+    fig.legend(loc="upper left", bbox_to_anchor=(0.03, below - 0.002), ncol=3, fontsize=8.5,
                handletextpad=0.2, columnspacing=1.2)
     fig.text(0.04, 0.012, textwrap.fill(CREDIT, 120), fontsize=7, color=MUTED, linespacing=1.4)
     return save(fig, "reichweite_rangliste")
@@ -371,22 +376,21 @@ def young_and_venues(cells: gpd.GeoDataFrame, districts: gpd.GeoDataFrame, young
     """Eine Karte: wo die 18- bis 29-Jährigen wohnen, wo die Lokale sind, und die Ausgehviertel."""
     use_style()
     in_quarters = int((venues["quarter"] >= 0).sum())
-    fig, ax = plt.subplots(figsize=(9.6, 10.6))
-    fig.subplots_adjust(left=0.03, right=0.97, top=0.79, bottom=0.07)
-    fig.text(0.04, 0.975, textwrap.fill(
+    fig, ax = plt.subplots(figsize=(9.6, 10.9))
+    below = title_block(
+        fig, "Ausgehviertel · junge Leute und Lokale",
         f"Wo junge Leipziger wohnen und wo die Stadt ausgeht: {len(quarters)} Ausgehviertel mit "
-        f"{in_quarters} von {len(venues)} Lokalen", 58),
-        fontsize=16, fontweight="bold", va="top", linespacing=1.15)
-    fig.text(0.04, 0.905, textwrap.fill(
-        "Blau: Einwohner von 18 bis 29 Jahren je 100-m-Zelle. Orange: Bars, Kneipen und Clubs. Ein "
-        f"Ausgehviertel ist eine Kette von mindestens {config.QUARTER_MIN_VENUES} Lokalen mit "
-        f"höchstens {config.QUARTER_LINK_M} m Abstand; in Klammern Lokale, davon nachts offen.", 104),
-        fontsize=10, color=SECONDARY, va="top", linespacing=1.4)
+        f"{in_quarters} von {len(venues)} Lokalen",
+        "So liest man das Bild: Blau zeigt, wo die 18- bis 29-Jährigen wohnen (je 100-m-Zelle). "
+        "Orange Punkte sind Bars, Kneipen und Clubs. Ein Ausgehviertel ist eine Kette von "
+        f"mindestens {config.QUARTER_MIN_VENUES} Lokalen mit höchstens {config.QUARTER_LINK_M} m "
+        "Abstand; in Klammern Lokale, davon nachts offen.", x=0.04, width=62)
     _tiles(fig, [(f"{de(100 * young.sum() / cells['residents'].sum())} %", "der Leipziger sind 18 bis 29"),
                  (de(len(venues)), "Bars, Kneipen und Clubs"),
                  (de(len(quarters)), "Ausgehviertel"),
                  (f"{de(100 * in_quarters / len(venues))} %", "der Lokale liegen darin")],
-           0.04, 0.855, 0.92, height=0.058)
+           0.04, below - 0.015, 0.92, height=0.058)
+    fig.subplots_adjust(left=0.03, right=0.97, top=below - 0.082, bottom=0.07)
     _base_map(ax, districts)
     _classes(ax, cells, young, YOUNG_CLASSES, size=3.2)
     ax.scatter(venues["x"], venues["y"], s=9, color=ORANGE, edgecolors=SURFACE, linewidths=0.3,
@@ -423,16 +427,17 @@ def night_way_home(cells: gpd.GeoDataFrame, districts: gpd.GeoDataFrame, table: 
         part = table[table["quarter"] == quarter.quarter]
         extra[quarter.quarter] = float(np.average(part["night"] - part["day"],
                                                   weights=part["potential"]))
-    fig, axes = plt.subplots(2, 4, figsize=(13, 9.4))
-    fig.subplots_adjust(left=0.02, right=0.98, top=0.815, bottom=0.085, wspace=0.02, hspace=0.12)
-    _heading(
-        fig,
+    fig, axes = plt.subplots(2, 4, figsize=(13, 9.7))
+    below = title_block(
+        fig, "Heimweg · Nacht gegen Tag",
         f"Nachts dauert der Heimweg {de(min(extra.values()))} bis {de(max(extra.values()))} "
         "Minuten länger als am Tag",
-        "Heimweg von Tür zu Tür aus jedem Ausgehviertel: Nächte auf Samstag und Sonntag (0 bis "
-        "4 Uhr, spontaner Aufbruch) gegen Samstagnachmittag (14 bis 16 Uhr). Zahl im Titel: "
-        "Durchschnitt über die Stadt, gewichtet mit dem Ausgehpotenzial.",
-        0.03, 0.975, 80)
+        "So liest man das Bild: Je Ausgehviertel (blauer Punkt) eine Karte. Die Farbe zeigt, wie "
+        "viel länger der Heimweg zu jedem Ort in den Nächten am Wochenende dauert als am "
+        "Samstagnachmittag, wenn man spontan aufbricht. Zahl über jeder Karte: Durchschnitt über "
+        "die Stadt, gewichtet mit dem Ausgehpotenzial.")
+    fig.subplots_adjust(left=0.02, right=0.98, top=below - 0.07, bottom=0.085, wspace=0.02,
+                        hspace=0.12)
     for ax, quarter in zip(axes.flat, quarters.itertuples()):
         part = table[table["quarter"] == quarter.quarter]
         _base_map(ax, districts, lines=False)
@@ -452,17 +457,17 @@ def home_ranking(relations: pd.DataFrame, top: int = 15) -> Path:
     use_style()
     table = relations.head(top).iloc[::-1].reset_index(drop=True)
     first = relations.iloc[0]
-    fig, ax = plt.subplots(figsize=(9.6, 8.4))
-    fig.subplots_adjust(left=0.40, right=0.96, top=0.74, bottom=0.11)
-    fig.text(0.04, 0.975, textwrap.fill(
+    fig, ax = plt.subplots(figsize=(9.6, 9.0))
+    below = title_block(
+        fig, f"Nachholbedarf · die {top} größten Lücken der Nacht",
         f"Größter Nachholbedarf: {short(first['ausgehviertel'])} nach {first['ortsteil']}, nachts "
-        f"{de(first['nacht_spontan_min'])} statt {de(first['tag_min'])} Minuten", 60),
-        fontsize=16, fontweight="bold", va="top", linespacing=1.15)
-    fig.text(0.04, 0.895, textwrap.fill(
-        "Heimweg vom Ausgehviertel in den Ortsteil. Sortiert nach verlorenen Stunden: Aufschlag "
-        "der Nacht mal Ausgehpotenzial am Ziel (Einwohner, nach Alter gewichtet) mal Nachtlokale "
-        "im Viertel. Gezählt wird niemand, das Maß zeigt, wo viele fahren könnten und lange "
-        "brauchen.", 108), fontsize=10, color=SECONDARY, va="top", linespacing=1.4)
+        f"{de(first['nacht_spontan_min'])} statt {de(first['tag_min'])} Minuten",
+        "So liest man das Bild: Jede Zeile ist ein Heimweg vom Ausgehviertel in einen Ortsteil, die "
+        "Punkte zeigen seine Dauer. Sortiert nach verlorenen Stunden: Aufschlag der Nacht mal "
+        "Ausgehpotenzial am Ziel mal Nachtlokale im Viertel. Gezählt wird niemand; das Maß zeigt, "
+        "wo viele fahren könnten und lange brauchen.",
+        x=0.04, width=62)
+    fig.subplots_adjust(left=0.40, right=0.96, top=below - 0.065, bottom=0.11)
     rows = np.arange(len(table))
     ax.hlines(rows, table["tag_min"], table["nacht_spontan_min"], color=GRID, lw=2.4, zorder=1)
     marks = [("rad_min", AQUA, "D", 22, "Fahrrad"), ("tag_min", BLUE, "o", 34, "Samstagnachmittag"),
@@ -485,7 +490,7 @@ def home_ranking(relations: pd.DataFrame, top: int = 15) -> Path:
     for side in ("top", "right", "left"):
         ax.spines[side].set_visible(False)
     ax.spines["bottom"].set_color(AXIS)
-    fig.legend(loc="upper left", bbox_to_anchor=(0.03, 0.795), ncol=5, fontsize=8.5,
+    fig.legend(loc="upper left", bbox_to_anchor=(0.03, below - 0.014), ncol=5, fontsize=8.5,
                handletextpad=0.2, columnspacing=1.2)
     fig.text(0.04, 0.012, textwrap.fill(OSM_CREDIT + CREDIT, 150), fontsize=7, color=MUTED,
              linespacing=1.4)
@@ -499,16 +504,15 @@ def day_profile(city: pd.DataFrame) -> Path:
     weekday = city[city["tag"] == days[0]].set_index("stunde")
     best, worst = weekday["spontan"].idxmax(), weekday["spontan"].idxmin()
     on_foot = city["zu_fuss"].iloc[0]
-    fig, axes = plt.subplots(1, len(days), figsize=(13, 6.2), sharey=True)
-    fig.subplots_adjust(left=0.06, right=0.98, top=0.70, bottom=0.14, wspace=0.06)
-    _heading(
-        fig,
-        f"{days[0]}s um {best} Uhr erreicht man {de(round(weekday['spontan'][best], -3))} Leipziger, "
-        f"um {worst} Uhr {de(round(weekday['spontan'][worst], -3))}",
-        "Einwohner in 30 Minuten Reichweite von Tür zu Tür, Durchschnitt über alle Leipziger, für "
-        f"jede Stunde (Starts alle {config.START_STEP_MIN} Minuten). Spontan: klappt bei mehr als "
-        "der Hälfte der Starts. Nach Fahrplan: bei mindestens einem Start der Stunde.",
-        0.03, 0.97, 80)
+    fig, axes = plt.subplots(1, len(days), figsize=(13, 6.6), sharey=True)
+    below = title_block(
+        fig, "Tagesgang · jede Stunde von drei Tagen",
+        f"Am {days[0]} erreicht man um {best} Uhr {de(round(weekday['spontan'][best], -3))} "
+        f"Leipziger, um {worst} Uhr nachts nur {de(round(weekday['spontan'][worst], -3))}",
+        "So liest man das Bild: Die Kurven zeigen für jede Stunde, wie viele Leipziger man im "
+        "Schnitt in 30 Minuten von Tür zu Tür erreicht. Dunkelblau: Man geht los, wann man will. "
+        "Hellblau: Man richtet sich nach der Abfahrt. Gestrichelt: ganz ohne Bus und Bahn.")
+    fig.subplots_adjust(left=0.06, right=0.98, top=below - 0.075, bottom=0.14, wspace=0.06)
     for ax, day in zip(axes, days):
         part = city[city["tag"] == day]
         ax.axhline(on_foot / 1000, color=MUTED, lw=1.1, ls=(0, (4, 3)), label="nur zu Fuß")
