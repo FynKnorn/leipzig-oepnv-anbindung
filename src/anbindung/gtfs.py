@@ -10,12 +10,14 @@ werden direkt daraus gelesen.
 """
 
 import re
+from functools import lru_cache
 import urllib.request
 import zipfile
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import pandas as pd
+from pyproj import Transformer
 
 from anbindung import config
 
@@ -140,17 +142,69 @@ def stops_in_bbox(feed: Path, bbox: tuple[float, float, float, float]) -> pd.Dat
     return stops[inside].reset_index(drop=True)
 
 
+def masts(feed: Path, bbox: tuple[float, float, float, float] = config.LEIPZIG_BBOX) -> pd.DataFrame:
+    """Die Haltepunkte im Rechteck, an denen Fahrzeuge wirklich halten (Masten und Bahnsteige),
+    mit Koordinaten in Metern (x, y in config.CRS).
+
+    Die Tabelle `stops` enthält daneben Sammeleinträge für ganze Haltestellen
+    (location_type 1), an denen keine Fahrt hält; sie fallen hier weg.
+    """
+    stops = stops_in_bbox(feed, bbox)
+    stops = stops[stops["location_type"].fillna("0") == "0"].reset_index(drop=True)
+    to_metres = Transformer.from_crs("EPSG:4326", config.CRS, always_xy=True)
+    stops["x"], stops["y"] = to_metres.transform(stops["stop_lon"], stops["stop_lat"])
+    return stops
+
+
+@lru_cache(maxsize=2)
+def _boardings(feed: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Alle Halte, an denen man einsteigen kann (trip_id, stop_id, time in Sekunden), und die
+    Fahrten mit ihrer service_id. Wird je Fahrplan nur einmal gelesen (2 Mio. Zeilen)."""
+    times = read_table(feed, "stop_times",
+                       ["trip_id", "stop_id", "stop_sequence", "pickup_type", "departure_time"])
+    sequence = times["stop_sequence"].astype(int)
+    boarding = (sequence < sequence.groupby(times["trip_id"]).transform("max")) & (
+        times["pickup_type"].fillna("0") != "1")
+    times = times.loc[boarding, ["trip_id", "stop_id"]].assign(
+        time=to_seconds(times.loc[boarding, "departure_time"]))
+    return times, read_table(feed, "trips", ["trip_id", "service_id"])
+
+
+def departures(feed: Path, day: date, start: str, end: str) -> pd.DataFrame:
+    """Alle Abfahrten an einem Kalendertag zwischen zwei Uhrzeiten ("07:00", "09:00").
+
+    Zurück kommen trip_id, stop_id und `time` (Sekunden seit Mitternacht dieses Tages). Zwei
+    Dinge sind dabei zu beachten:
+    - Fahrten nach Mitternacht stehen im Fahrplan des Vortags, als "25:10" statt "01:10".
+      Für die Nacht von Montag auf Dienstag zählen also auch Montagsfahrten ab 24:00.
+    - Der letzte Halt einer Fahrt und Halte nur zum Aussteigen sind keine Abfahrten.
+    """
+    lo, hi = (int(to_seconds(pd.Series([t + ":00"])).iloc[0]) for t in (start, end))
+    times, trips = _boardings(feed)
+
+    found = []
+    for days_back in (0, 1):
+        services = active_services(feed, day - timedelta(days=days_back))
+        running = trips.loc[trips["service_id"].isin(services), "trip_id"]
+        shift = days_back * 86400
+        part = times[times["time"].between(lo + shift, hi + shift - 1)
+                     & times["trip_id"].isin(running)]
+        found.append(part.assign(time=part["time"] - shift))
+    return pd.concat(found, ignore_index=True)
+
+
 # --- Kennzahlen ---------------------------------------------------------------------------------
 
 
 def summary(feed: Path, day: date) -> dict:
     """Wie groß ist der Fahrplan, und was davon fährt an einem Tag durch Leipzig?"""
-    stops = read_table(feed, "stops", ["stop_id"])
+    stops = read_table(feed, "stops", ["stop_id", "location_type"])
+    stops = stops[stops["location_type"].fillna("0") == "0"]
     routes = read_table(feed, "routes", ["route_id", "route_type"])
     trips = read_table(feed, "trips", ["route_id", "service_id", "trip_id"])
     stop_times = read_table(feed, "stop_times", ["trip_id", "stop_id"])
 
-    leipzig_stops = stops_in_bbox(feed, config.LEIPZIG_BBOX)
+    leipzig_stops = masts(feed)
     todays_trips = trips[trips["service_id"].isin(active_services(feed, day))]
     in_leipzig = stop_times[
         stop_times["stop_id"].isin(leipzig_stops["stop_id"])

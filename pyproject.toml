@@ -16,5 +16,8 @@ authors = [{ name = "Fyn Knorn" }]
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+anbindung = ["fonts/*"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

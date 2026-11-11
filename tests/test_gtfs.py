@@ -1,37 +1,11 @@
 """Tests für das Lesen der Fahrplandaten, mit einem winzigen selbst gebauten Fahrplan."""
 
-import zipfile
 from datetime import date
 
 import pandas as pd
 import pytest
 
 from anbindung import gtfs
-
-TABLES = {
-    "stops": "stop_id,stop_name,stop_lat,stop_lon\n"
-    "A,Hauptbahnhof,51.345,12.381\n"
-    "B,Connewitz Kreuz,51.310,12.373\n"
-    "C,Halle Markt,51.482,11.970\n",
-    # Montag bis Freitag im ganzen November
-    "calendar": "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,"
-    "start_date,end_date\n"
-    "werktag,1,1,1,1,1,0,0,20261101,20261130\n",
-    # Buß- und Bettag (Mi 18.11.): Werktagsfahrten fallen aus, Feiertagsfahrten kommen dazu
-    "calendar_dates": "service_id,date,exception_type\n"
-    "werktag,20261118,2\n"
-    "feiertag,20261118,1\n",
-}
-
-
-@pytest.fixture
-def feed(tmp_path):
-    path = tmp_path / "feed.zip"
-    with zipfile.ZipFile(path, "w") as archive:
-        for name, text in TABLES.items():
-            archive.writestr(f"{name}.txt", text)
-    return path
-
 
 def test_find_download_url_picks_the_right_file():
     html = (
@@ -60,7 +34,27 @@ def test_validity_spans_calendar_and_exceptions(feed):
 
 def test_stops_in_bbox_keeps_only_leipzig(feed):
     stops = gtfs.stops_in_bbox(feed, (12.23, 51.23, 12.55, 51.45))
-    assert list(stops["stop_id"]) == ["A", "B"]
+    assert list(stops["stop_id"]) == ["A", "A1", "B"]
+
+
+def test_masts_drop_station_entries_and_get_metres(feed):
+    masts = gtfs.masts(feed, (12.23, 51.23, 12.55, 51.45))
+    assert list(masts["stop_id"]) == ["A1", "B"]  # A ist nur der Sammeleintrag der Haltestelle
+    north = masts["y"].iloc[0] - masts["y"].iloc[1]
+    assert north == pytest.approx(3900, abs=100)  # 0,035 Breitengrade sind rund 3,9 km
+
+
+def test_departures_skip_the_last_stop_of_a_trip(feed):
+    found = gtfs.departures(feed, date(2026, 11, 24), "07:00", "09:00")
+    assert found[["trip_id", "stop_id", "time"]].values.tolist() == [["frueh", "A1", 7 * 3600]]
+
+
+def test_departures_after_midnight_belong_to_the_day_before(feed):
+    # 1:10 in der Nacht auf Dienstag steht als 25:10 im Montagsfahrplan
+    found = gtfs.departures(feed, date(2026, 11, 24), "01:00", "03:00")
+    assert found[["trip_id", "stop_id", "time"]].values.tolist() == [["nacht", "B", 4200]]
+    # in der Nacht auf Montag fährt nichts: der Sonntag hat keinen Werktagsfahrplan
+    assert gtfs.departures(feed, date(2026, 11, 23), "01:00", "03:00").empty
 
 
 def test_mode_name_handles_basic_and_extended_types():

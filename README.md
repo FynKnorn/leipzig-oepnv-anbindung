@@ -8,8 +8,9 @@ MDV (LVB, S-Bahn, Regionalbus) wird für jeden der 63 Ortsteile berechnet, wie w
 ![Python 3.12](https://img.shields.io/badge/python-3.12-2a78d6)
 [![License: MIT](https://img.shields.io/badge/license-MIT-1baf7a)](LICENSE)
 
-> **Stand:** Schritt 1 von 6 (November 2026). Die Fahrplandaten sind geladen und geprüft,
-> Ergebnisse gibt es noch keine. Unabhängiges Studienprojekt, nicht im Auftrag der Stadt, der
+> **Stand:** Schritt 2 von 6 (November 2026). Fahrplan, Ortsteile und Einwohner sind geladen,
+> das erste Ergebnis ist der Fußweg zur nächsten Abfahrt. Die Leitfrage (30 Minuten Fahrt)
+> folgt ab Schritt 3. Unabhängiges Studienprojekt, nicht im Auftrag der Stadt, der
 > LVB oder des MDV.
 
 <details>
@@ -17,8 +18,9 @@ MDV (LVB, S-Bahn, Regionalbus) wird für jeden der 63 Ortsteile berechnet, wie w
 
 How well is each of Leipzig's 63 districts connected by public transport? From the open GTFS
 timetable of the regional transport association (MDV) this project computes how far you get
-within 30 minutes, by day, at night and at the weekend. Status: step 1 of 6, the timetable is
-downloaded and checked, no results yet. The project is written in German because it addresses
+within 30 minutes, by day, at night and at the weekend. Status: step 2 of 6. First result: by day
+90 % of residents live within a five-minute walk of a departure, at night 70 %. The 30-minute
+travel question follows from step 3. The project is written in German because it addresses
 the city of Leipzig.
 
 </details>
@@ -28,11 +30,38 @@ the city of Leipzig.
 | Schritt | Inhalt | Stand |
 |---|---|---|
 | 1 | Fahrplandaten laden, lesen und prüfen (`python -m anbindung.gtfs`) | fertig |
-| 2 | Ortsteile, Einwohner und Startpunkte; Fußwege zu den Halten | offen |
+| 2 | Ortsteile, Einwohner und Startpunkte; Fußwege zu den Halten (`python -m anbindung.access`) | fertig |
 | 3 | Reisezeit-Rechner: Wohin kommt man von einem Punkt in 30 Minuten, mit Umsteigen? | offen |
 | 4 | Kennzahlen je Ortsteil für die drei Zeitfenster, Karten und Rangliste | offen |
 | 5 | Prüfung von Hand: Stichproben gegen die Fahrplanauskunft | offen |
 | 6 | Bericht als PDF für Laien und interaktive Karte | offen |
+
+## Erstes Ergebnis: der Weg zur Haltestelle
+
+![Drei Karten von Leipzig: Fußweg von jeder bewohnten Zelle zur nächsten Abfahrt, tagsüber, nachts und am Sonntag](results/figures/weg_zur_haltestelle.png)
+
+Startpunkte sind die 8.351 bewohnten 100-m-Zellen des Zensus 2022 (599.035 Einwohner), jede
+gehört zu einem der 63 Ortsteile. Ein Halt zählt in einem Zeitfenster nur, wenn dort in den
+zwei Stunden mindestens eine Fahrt abfährt.
+
+| Zeitfenster | Halte mit Abfahrt | Abfahrten | Einwohner in 5 Gehminuten | in 15 Gehminuten |
+|---|---|---|---|---|
+| tagsüber (Dienstag, 7 bis 9 Uhr) | 1.782 | 19.638 | 89,9 % | 99,9 % |
+| Wochenende (Sonntag, 10 bis 12 Uhr) | 1.330 | 10.047 | 84,5 % | 98,3 % |
+| nachts (Dienstag, 1 bis 3 Uhr) | 625 | 1.290 | 70,0 % | 97,5 % |
+
+- **Nachts sind drei Ortsteile ganz abgehängt.** In Althen-Kleinpösna, Hartmannsdorf-Knautnaundorf
+  und Seehausen (zusammen 5.897 Einwohner) liegt zwischen 1 und 3 Uhr für so gut wie niemanden
+  eine Abfahrt in 15 Gehminuten.
+- **Zwischen Zentrum und Rand liegt tagsüber der Faktor 50.** Im Ortsteil Zentrum fahren in
+  5 Gehminuten im Schnitt 75 Fahrten pro Stunde ab (alle Linien und Richtungen), in
+  Hartmannsdorf-Knautnaundorf 1,5.
+
+Die Werte je Ortsteil stehen in [`results/tables/haltestellen_naehe.csv`](results/tables/haltestellen_naehe.csv).
+
+**Einschränkungen:** Die Gehzeit ist aus der Luftlinie geschätzt (4,8 km/h, Umwegfaktor 1,3) und
+kennt keine Flüsse und Bahndämme. Der Fahrplan ist der Soll-Fahrplan, Ausfälle und Verspätungen
+fehlen. Eine Abfahrt in der Nähe sagt noch nicht, wohin man damit kommt: Das klärt Schritt 3.
 
 ## Die Daten in Zahlen
 
@@ -40,11 +69,11 @@ Fahrplanstand vom 11.11.2026, gültig vom 06.11.2026 bis 05.11.2027:
 
 | | |
 |---|---|
-| Halte im Verbundgebiet (jeder Mast und Bahnsteig einzeln) | 19.635 |
+| Halte im Verbundgebiet (jeder Mast und Bahnsteig einzeln) | 13.052 |
 | Linien | 733 |
 | Fahrten | 97.157 |
 | Zeilen in `stop_times` (eine Fahrt hält an einem Halt) | 2.053.681 |
-| Halte im Rechteck um Leipzig | 2.925 |
+| Halte im Rechteck um Leipzig | 2.073 |
 | Fahrten durch Leipzig an einem Dienstag (17.11.2026) | 8.246 |
 | davon Bus / Straßenbahn / S-Bahn / Zug | 4.477 / 3.075 / 442 / 252 |
 | Halte dieser Fahrten in Leipzig | 176.817 |
@@ -62,6 +91,8 @@ pytest
 
 | Was | Quelle | Lizenz |
 |---|---|---|
+| Grenzen der 63 Ortsteile und 10 Stadtbezirke | [Stadt Leipzig, Amt für Statistik und Wahlen](https://www.leipzig.de/buergerservice-und-verwaltung/unsere-stadt/statistik-und-zahlen) | dl-de/by-2-0 |
+| Einwohner je 100-m-Zelle, Zensus 2022 | [Statistische Ämter des Bundes und der Länder](https://www.zensus2022.de) | dl-de/by-2-0 |
 | Soll-Fahrplan aller Verkehrsunternehmen im MDV-Gebiet (GTFS, mastscharf), wöchentlich aktualisiert | [Mitteldeutscher Verkehrsverbund](https://www.mdv.de/service/downloads), geladen am 11.11.2026 | CC BY 4.0 DE |
 
 Die Daten liegen in `data/` und kommen nicht ins Repo. Der Fahrplan bleibt als ZIP gepackt, die
@@ -74,7 +105,7 @@ Der Aufbau folgt [Cookiecutter Data Science](https://cookiecutter-data-science.d
 
 | Ordner | Inhalt |
 |---|---|
-| `src/anbindung/` | der Code als Python-Paket (`config.py` Pfade und Einstellungen, `gtfs.py` Fahrplandaten) |
+| `src/anbindung/` | der Code als Python-Paket (`config.py` Einstellungen, `gtfs.py` Fahrplan, `places.py` Ortsteile und Einwohner, `walk.py` Fußwege, `access.py` Weg zur Haltestelle, `plots.py` Abbildungen) |
 | `tests/` | Tests, laufen ohne Daten und ohne Internet |
 | `notebooks/` | Jupyter-Notebooks, eins pro Schritt |
 | `data/` | Daten (nicht im Repo) |

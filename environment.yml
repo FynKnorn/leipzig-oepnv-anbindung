@@ -5,6 +5,8 @@ dependencies:
   - python=3.12
   - numpy
   - pandas
+  - scipy         # schnelle Nachbarsuche (welche Halte liegen in Gehweite?)
+  - requests
   - pyarrow       # kompakte Parquet-Tabellen, schnelles Einlesen der Fahrplandateien
   - geopandas     # Ortsteile und Haltestellen als Geodaten
   - folium        # interaktive Karte (Leaflet in einer HTML-Datei)

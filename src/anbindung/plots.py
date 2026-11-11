@@ -1,0 +1,150 @@
+"""Abbildungen im hellen Stil: Überschrift mit Kernaussage, Kennzahl-Kacheln, Schrift Inter."""
+
+import textwrap
+from pathlib import Path
+
+import geopandas as gpd
+import matplotlib
+
+matplotlib.use("Agg")  # nur Dateien schreiben, kein Fenster öffnen
+import matplotlib.pyplot as plt
+import pandas as pd
+from matplotlib import font_manager
+from matplotlib.lines import Line2D
+from matplotlib.patches import FancyBboxPatch
+
+from anbindung import config
+from anbindung.access import share
+
+BLUE, ORANGE, AQUA = "#2a78d6", "#eb6834", "#1baf7a"
+INK, SECONDARY, MUTED = "#0b0b0b", "#52514e", "#898781"
+GRID, AXIS, SURFACE = "#e8e7e1", "#c3c2b7", "#ffffff"
+PANEL, CITY_FILL, TILE = "#f4f3ef", "#f9f8f5", "#f6f5f2"
+
+# Schrift aller Abbildungen: Inter (SIL Open Font License, fonts/OFL.txt)
+FONT_DIR = Path(__file__).parent / "fonts"
+
+STYLE = {
+    "font.family": ["Inter", "DejaVu Sans"],
+    "text.color": INK,
+    "figure.facecolor": SURFACE,
+    "axes.facecolor": SURFACE,
+    "savefig.facecolor": SURFACE,
+    "font.size": 9.5,
+    "legend.frameon": False,
+    "figure.dpi": 100,
+    "savefig.dpi": 170,
+    "savefig.pad_inches": 0.25,
+    "savefig.bbox": "tight",
+}
+
+CREDIT = (
+    "Fahrplan: Mitteldeutscher Verkehrsverbund (CC BY 4.0 DE). Einwohner: Zensus 2022, "
+    "Statistische Ämter des Bundes und der Länder (dl-de/by-2-0). "
+    "Ortsteile: Stadt Leipzig (dl-de/by-2-0)"
+)
+
+# Gehminuten zur nächsten Abfahrt: Obergrenze der Klasse, Farbe, Beschriftung
+WALK_CLASSES = [
+    (5, "#184f95", "bis 5 Gehminuten"),
+    (10, "#6da7ec", "5 bis 10"),
+    (15, "#c2dbf8", "10 bis 15"),
+    (float("inf"), ORANGE, "über 15: keine Abfahrt in Gehweite"),
+]
+
+
+def de(value: float, digits: int = 0) -> str:
+    """Eine Zahl in deutscher Schreibweise: 1.872 und 2,3."""
+    return f"{value:,.{digits}f}".replace(",", "_").replace(".", ",").replace("_", ".")
+
+
+def use_style() -> None:
+    for path in sorted(FONT_DIR.glob("*.ttf")):
+        font_manager.fontManager.addfont(str(path))
+    plt.rcParams.update(STYLE)
+
+
+def save(fig: plt.Figure, name: str) -> Path:
+    """Eine Abbildung nach results/figures/<name>.png schreiben."""
+    config.FIGURES_DIR.mkdir(parents=True, exist_ok=True)
+    path = config.FIGURES_DIR / f"{name}.png"
+    fig.savefig(path)
+    plt.close(fig)
+    return path
+
+
+def _heading(fig: plt.Figure, title: str, subtitle: str, x: float, y: float, width: int) -> None:
+    fig.text(x, y, textwrap.fill(title, width), fontsize=16, fontweight="bold", va="top",
+             linespacing=1.15)
+    fig.text(x, y - 0.075, textwrap.fill(subtitle, int(width * 1.55)), fontsize=10,
+             color=SECONDARY, va="top", linespacing=1.4)
+
+
+def _tiles(fig: plt.Figure, items: list[tuple[str, str]], x0: float, y: float, width: float,
+           height: float = 0.085, gap: float = 0.014) -> None:
+    """Eine Reihe Kacheln, jede eine große Zahl über einer kurzen Beschriftung."""
+    each = (width - gap * (len(items) - 1)) / len(items)
+    for k, (value, label) in enumerate(items):
+        x = x0 + k * (each + gap)
+        fig.add_artist(FancyBboxPatch((x, y - height), each, height, transform=fig.transFigure,
+                                      boxstyle="round,pad=0,rounding_size=0.012", fc=TILE,
+                                      ec="none"))
+        fig.text(x + 0.018, y - 0.03, value, fontsize=15, fontweight=600, va="center")
+        fig.text(x + 0.018, y - 0.063, label, fontsize=8, color=SECONDARY, va="center")
+
+
+def stop_access(cells: pd.DataFrame, districts: gpd.GeoDataFrame) -> Path:
+    """Drei Karten nebeneinander: Wie weit ist es zu Fuß zur nächsten Abfahrt?
+
+    `cells` sind die bewohnten Zellen je Zeitfenster (access.all_windows).
+    """
+    use_style()
+    windows = list(config.TIME_WINDOWS)
+    near = {w: share(cells[cells["window"] == w], config.NEAR_STOP_MIN) for w in windows}
+    far = {w: 100 - share(cells[cells["window"] == w], config.MAX_WALK_MIN) for w in windows}
+    residents = cells.loc[cells["window"] == windows[0], "residents"].sum()
+
+    fig, axes = plt.subplots(1, 3, figsize=(13, 7.0))
+    fig.subplots_adjust(left=0.03, right=0.97, top=0.63, bottom=0.085, wspace=0.04)
+    _heading(
+        fig,
+        f"Tagsüber haben {de(near['tagsüber'])} % der Leipziger eine Abfahrt vor der Tür, "
+        f"nachts {de(near['nachts'])} %",
+        "Fußweg von jeder bewohnten 100-m-Zelle zum nächsten Halt, an dem im Zeitfenster "
+        "mindestens ein Bus oder eine Bahn abfährt. Gehzeit geschätzt aus der Luftlinie "
+        f"({de(config.WALK_SPEED_M_PER_MIN * 60 / 1000, 1)} km/h, Umwegfaktor "
+        f"{de(config.WALK_DETOUR, 1)}).",
+        0.03, 0.97, 78)
+    _tiles(fig, [
+        (f"{de(near['tagsüber'], 1)} %", "tagsüber in 5 Gehminuten"),
+        (f"{de(near['Wochenende'], 1)} %", "sonntags in 5 Gehminuten"),
+        (f"{de(near['nachts'], 1)} %", "nachts in 5 Gehminuten"),
+        (de(residents * far["nachts"] / 100), "Menschen nachts ohne Abfahrt in Gehweite"),
+    ], 0.03, 0.80, 0.94)
+
+    outline = districts.dissolve()
+    for ax, window in zip(axes, windows):
+        day, start, end = config.TIME_WINDOWS[window]
+        part = cells[cells["window"] == window]
+        outline.plot(ax=ax, color=CITY_FILL, edgecolor="none", zorder=0)
+        lower = -1.0
+        for upper, colour, _ in WALK_CLASSES:
+            group = part[(part["walk_min"] > lower) & (part["walk_min"] <= upper)]
+            ax.scatter(group["x"], group["y"], s=1.6, marker="s", color=colour, linewidths=0,
+                       zorder=2)
+            lower = upper
+        districts.boundary.plot(ax=ax, color=AXIS, lw=0.35, zorder=3)
+        outline.boundary.plot(ax=ax, color=MUTED, lw=0.7, zorder=4)
+        weekday = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag",
+                   "Sonntag"][day.weekday()]
+        ax.set_title(f"{window[0].upper()}{window[1:]}: {weekday}, {int(start[:2])} bis {int(end[:2])} Uhr",
+                     loc="left", fontsize=10.5, fontweight="bold", pad=6)
+        ax.set_axis_off()
+        ax.set_aspect("equal")
+
+    fig.legend(handles=[Line2D([], [], marker="s", ls="", color=colour, markersize=7, label=label)
+                        for _, colour, label in WALK_CLASSES],
+               loc="lower left", bbox_to_anchor=(0.03, 0.035), ncol=4, fontsize=9,
+               handletextpad=0.3, columnspacing=1.6)
+    fig.text(0.03, 0.012, CREDIT, fontsize=7, color=MUTED)
+    return save(fig, "weg_zur_haltestelle")

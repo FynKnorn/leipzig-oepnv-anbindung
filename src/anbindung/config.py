@@ -4,6 +4,7 @@ Jedes andere Modul holt sich Ordner und Vorgaben von hier, damit das Projekt lä
 welchem Ordner ein Skript oder Notebook gestartet wird.
 """
 
+from datetime import date
 from pathlib import Path
 
 # src/anbindung/config.py -> parents[2] ist der Projektordner
@@ -30,13 +31,53 @@ MDV_GTFS_FILE = "mdv_mastscharf_gtfs.zip"
 # um die Stadtgrenze, die genauen Ortsteilgrenzen kommen in Schritt 2 dazu.
 LEIPZIG_BBOX = (12.23, 51.23, 12.55, 51.45)
 
+# --- Ortsteile und Einwohner --------------------------------------------------------------------
+
+DISTRICTS_DIR = RAW_DIR / "districts"  # amtliche Grenzen der Ortsteile und Stadtbezirke
+POPULATION_DIR = RAW_DIR / "population"  # Zensus-Raster, auf Leipzig zugeschnitten
+TABLES_DIR = RESULTS_DIR / "tables"
+
+# Alle Entfernungen werden in diesem Koordinatensystem gerechnet (UTM 33N, Einheit Meter)
+CRS = "EPSG:25833"
+
+# Der Dateiserver der Stadt bricht bei Pythons Standard-Kennung die Verbindung ab
+USER_AGENT = "leipzig-oepnv-anbindung/0.1 (Studienprojekt)"
+
+_GEODATA = (
+    "https://static.leipzig.de/fileadmin/mediendatenbank/leipzig-de/Stadt/"
+    "02.1_Dez1_Allgemeine_Verwaltung/12_Statistik_und_Wahlen/Geodaten/"
+)
+DISTRICT_SOURCES = {  # Ebene -> Datei, Spalte mit der Nummer, Spalte mit dem Namen
+    "districts": {"url": _GEODATA + "Ortsteile_Leipzig_UTM33N.json", "code": "OT", "name": "Name"},
+    "boroughs": {"url": _GEODATA + "Stadtbezirke_Leipzig_UTM33N.json", "code": "SBZ", "name": "Name"},
+}
+DISTRICT_LICENSE = "dl-de/by-2-0, Stadt Leipzig, Amt für Statistik und Wahlen"
+
+# Einwohner je 100-m-Rasterzelle aus dem Zensus 2022
+POPULATION_SOURCE = {
+    "url": "https://www.destatis.de/static/DE/zensus/gitterdaten/Zensus2022_Bevoelkerungszahl.zip",
+    "file": "Zensus2022_Bevoelkerungszahl_100m-Gitter.csv",
+    "crs": "EPSG:3035",
+    "license": "dl-de/by-2-0, Statistische Ämter des Bundes und der Länder, Zensus 2022",
+}
+
+# --- Zu Fuß -------------------------------------------------------------------------------------
+
+# Fußwege werden aus der Luftlinie geschätzt: Luftlinie mal Umwegfaktor, geteilt durch das Tempo.
+# Flüsse und Bahndämme, die einen Umweg erzwingen, sieht diese Schätzung nicht.
+WALK_SPEED_M_PER_MIN = 80.0  # 4,8 km/h
+WALK_DETOUR = 1.3
+NEAR_STOP_MIN = 5.0  # "in der Nähe": höchstens 5 Gehminuten (rund 300 m Luftlinie)
+MAX_WALK_MIN = 15.0  # weiter läuft in diesem Modell niemand zu einer Haltestelle
+
 # --- Die drei Zeitfenster der Leitfrage ---------------------------------------------------------
 
-# Name -> (Wochentag, Abfahrt von, Abfahrt bis). Ein Fenster statt einer einzelnen Uhrzeit, weil
-# sonst der Zufall entscheidet, ob man die Bahn gerade noch erwischt.
+# Name -> (Tag, Abfahrt von, Abfahrt bis). Ein Fenster statt einer einzelnen Uhrzeit, weil sonst
+# der Zufall entscheidet, ob man die Bahn gerade noch erwischt. Die Tage liegen in einer Woche
+# ohne Feiertag und ohne Schulferien in Sachsen.
 TIME_WINDOWS = {
-    "tagsüber": ("Dienstag", "07:00", "09:00"),
-    "nachts": ("Dienstag", "01:00", "03:00"),
-    "Wochenende": ("Sonntag", "10:00", "12:00"),
+    "tagsüber": (date(2026, 11, 24), "07:00", "09:00"),  # Dienstag
+    "nachts": (date(2026, 11, 24), "01:00", "03:00"),  # Nacht von Montag auf Dienstag
+    "Wochenende": (date(2026, 11, 29), "10:00", "12:00"),  # Sonntag
 }
 TRAVEL_BUDGET_MIN = 30  # "Wie weit kommt man in 30 Minuten?"
