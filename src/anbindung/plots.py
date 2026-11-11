@@ -684,3 +684,54 @@ def closing_curve(hours: pd.DataFrame, group: str = "Freunde") -> Path:
     ax.legend(loc="lower left", fontsize=9)
     fig.text(0.03, 0.012, CREDIT, fontsize=7, color=MUTED)
     return save(fig, "schluss_kurve")
+
+
+def measures_chart(table: pd.DataFrame, top: int = 10) -> Path:
+    """Die Maßnahmen im Nachtnetz: Wirkung (gesparte Minuten je Weg) und Wirkung je Aufwand."""
+    use_style()
+    data = table[table["freunde_gespart_min"] >= 0.1].head(top).iloc[::-1].reset_index(drop=True)
+    label = lambda name: name.replace(" fährt nachts stündlich weiter", " fährt nachts weiter")
+    net = table[table["art"] == "Netz"].iloc[0]
+    lines = table[table["art"] == "Linie"]
+    best = lines.loc[lines["minuten_je_10_fahrzeugstunden"].idxmax()]
+    fig, (left, right) = plt.subplots(1, 2, figsize=(11, 8.2), sharey=True,
+                                      gridspec_kw={"width_ratios": [1.15, 1]})
+    below = title_block(
+        fig, "Was wäre, wenn · Maßnahmen im Nachtnetz",
+        f"Nachtbusse alle 30 Minuten sparen am meisten Zeit, {best['massnahme'].split(' fährt')[0]} "
+        "bringt am meisten je Fahrzeugstunde",
+        "So liest man das Bild: Jede Zeile ist eine Änderung am Fahrplan der Nacht auf Sonntag, "
+        "durchgerechnet für alle Wege zu Freunden (0 bis 4 Uhr, spontan losgegangen). Links: "
+        "wie viele Minuten jeder Weg im Schnitt kürzer wird. Rechts: dasselbe je 10 zusätzliche "
+        "Fahrzeugstunden, also im Verhältnis zum Aufwand. Gezählt wird niemand.", width=80)
+    _tiles(fig, [(f"−{de(net['freunde_gespart_min'], 1)} Min.",
+                  "je Weg mit Nachtbussen alle 30 Minuten"),
+                 (f"{de(net['freunde_gut_nachher'])} % statt {de(net['freunde_gut_vorher'])} %",
+                  "der Wege dann so schnell wie am Tag"),
+                 (f"{de(best['fahrzeugstunden'], 1)} Std.",
+                  f"Aufwand für {best['massnahme'].split(' fährt')[0]}, die beste Einzellinie")],
+           0.03, below - 0.03, 0.94)
+    fig.subplots_adjust(left=0.27, right=0.97, top=below - 0.16, bottom=0.1, wspace=0.08)
+    rows = np.arange(len(data))
+    colours = [ORANGE if kind == "Netz" else BLUE for kind in data["art"]]
+    for ax, column, title, unit in [
+            (left, "freunde_gespart_min", "Minuten kürzer je Weg", "{} min"),
+            (right, "minuten_je_10_fahrzeugstunden", "… je 10 Fahrzeugstunden", "{}")]:
+        ax.barh(rows, data[column], color=colours, height=0.62, zorder=2)
+        for y, value in zip(rows, data[column]):
+            ax.text(value, y, "  " + unit.format(de(value, 2)), va="center", fontsize=8.5,
+                    color=SECONDARY)
+        ax.set_title(title, loc="left", fontsize=10, fontweight="bold", pad=8)
+        ax.set_xlim(0, data[column].max() * 1.3)
+        ax.xaxis.set_major_formatter(lambda value, _: de(value, 1 if value % 1 else 0))
+        ax.xaxis.grid(True, color=GRID, lw=0.6)
+        ax.set_axisbelow(True)
+        ax.tick_params(length=0, labelcolor=SECONDARY)
+        for side in ("top", "right", "left"):
+            ax.spines[side].set_visible(False)
+        ax.spines["bottom"].set_color(AXIS)
+    left.set_yticks(rows, [f"{label(r.massnahme)}\n{de(r.fahrzeugstunden, 1)} Fahrzeugstunden"
+                           for r in data.itertuples()], fontsize=8.5, linespacing=1.3)
+    left.tick_params(axis="y", labelcolor=INK)
+    fig.text(0.03, 0.012, CREDIT, fontsize=7, color=MUTED)
+    return save(fig, "massnahmen")

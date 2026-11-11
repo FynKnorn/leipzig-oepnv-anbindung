@@ -12,7 +12,7 @@ Der Tag dient dabei als Vergleich.
 
 > **Stand:** Umbau auf die Nacht als Kernfrage (November 2026). Fertig sind der Reisezeit-Rechner,
 > seine Prüfung an 15 Stichproben, der Heimweg aus den acht Ausgehvierteln, der Weg von Viertel
-> zu Viertel und die Uhrzeit, ab der es zäh wird. Offen sind durchgerechnete Verbesserungen und der Bericht.
+> zu Viertel die Uhrzeit, ab der es zäh wird, und durchgerechnete Maßnahmen im Nachtnetz. Offen ist der Bericht.
 > Unabhängiges Studienprojekt, nicht im Auftrag der Stadt, der LVB oder des MDV.
 
 <details>
@@ -39,7 +39,7 @@ it addresses the city of Leipzig.
 | 5 | Heimweg vom Ausgehen: acht Ausgehviertel, verlorene Stunden ohne Fahrgastzählung (`python -m anbindung.heimweg`) | fertig |
 | 6 | Viertel zu Viertel: Freunde besuchen, Aufschlag der Nacht je Ortsteil-Paar, quer gegen durch die Mitte (`python -m anbindung.viertel`) | fertig |
 | 7 | Wann ist Schluss? Je Weg die Uhrzeit, ab der er mehr als 10 Minuten länger dauert als am Tag, drei Nächte stündlich (`python -m anbindung.schluss`) | fertig |
-| 8 | Was wäre, wenn: einige Verbesserungen im Nachtnetz (dichterer Takt, Querlinie) mit geändertem Fahrplan durchgerechnet | offen |
+| 8 | Was wäre, wenn: Nachtbusse alle 30 Minuten und 22 Tageslinien einzeln nachts weiter, mit geändertem Fahrplan durchgerechnet (`python -m anbindung.massnahmen`) | fertig |
 | 9 | Bericht als PDF für Laien und interaktive Karte | begonnen |
 
 Nebenergebnis: die 30-Minuten-Reichweite je Ortsteil, tagsüber und nachts (Karten und Tagesgang
@@ -282,6 +282,46 @@ Die Werte je Stunde stehen in [`results/tables/schluss_stunden.csv`](results/tab
 die Schluss-Uhrzeit je Ortsteil und Ausgehviertel in
 [`results/tables/schluss_startpunkte.csv`](results/tables/schluss_startpunkte.csv).
 
+## Was wäre, wenn? Maßnahmen im Nachtnetz
+
+![Balken: Wie viele Minuten jede Maßnahme im Nachtnetz je Weg spart, absolut und je 10 Fahrzeugstunden](results/figures/massnahmen.png)
+
+Der Fahrplan der Nacht auf Sonntag wird um zusätzliche Fahrten ergänzt und alle Wege zu Freunden
+und vom Ausgehen nach Hause werden neu gerechnet (0 bis 4 Uhr, spontan losgegangen). Verglichen
+wird mit dem echten Fahrplan, auf genau dieselbe Weise gerechnet.
+
+- **Nachtbusse im 30-Minuten-Takt:** Jede Fahrt einer N-Linie fährt 30 Minuten später noch
+  einmal (98 Fahrten, 57 Fahrzeugstunden).
+- **Linie X fährt nachts weiter:** Jede der 22 LVB-Linien, die vor 2 Uhr endet, fährt einzeln
+  stündlich bis 5 Uhr weiter, je Richtung mit ihrer üblichen Fahrt um 23 Uhr (rund 9 Fahrten,
+  1 bis 9 Fahrzeugstunden).
+
+Aufwand sind die Fahrzeugstunden, also die Summe der Fahrzeiten aller zusätzlichen Fahrten.
+
+| Maßnahme | Fahrzeugstunden | Weg zu Freunden kürzer | Wege so schnell wie am Tag | Heimwege so schnell wie am Tag | am meisten gewinnen |
+|---|---:|---:|---:|---:|---|
+| Nachtbusse alle 30 Minuten | 57,0 | 5,2 min | 23 % statt 9 % | 43 % statt 20 % | Plaußig-Portitz, Burghausen-Rückmarsdorf |
+| Bus 60 fährt nachts weiter | 4,4 | 0,7 min | 12 % | 26 % | Südvorstadt, Neulindenau, Reudnitz-Thonberg |
+| Tram 15 fährt nachts weiter | 8,6 | 0,6 min | 10 % | 22 % | Probstheida (8 min), Meusdorf (8 min) |
+| Bus 70 fährt nachts weiter | 8,5 | 0,5 min | 9 % | 21 % | Thekla, Schönefeld-Ost |
+
+- **Nachtbusse alle 30 Minuten bringen mit Abstand am meisten.** Jeder Weg zu Freunden wird im
+  Schnitt 5 Minuten kürzer. Doppelt so viele Heimwege sind dann so schnell wie am Tag. Der
+  Grund ist das Warten, nicht die Fahrt (siehe Schritt 6: nach Fahrplan losgegangen ist man
+  viel schneller).
+- **Je Fahrzeugstunde bringt Bus 60 am meisten**, eine Querlinie von Lindenau über Plagwitz
+  (Karl-Heine-Straße) und die Südvorstadt (Karl-Liebknecht-Straße) nach Reudnitz. Sie verbindet
+  also zwei Ausgehviertel, ohne durch die Mitte zu fahren. Das passt zum Befund, dass quer durch die Stadt nachts die meisten
+  Minuten verloren gehen.
+- **Tram 15 hilft genau dem Südosten**, der in Schritt 6 am schlechtesten abschneidet
+  (Probstheida und Meusdorf je 8 Minuten schneller).
+- Eine einzelne Linie wirkt stadtweit klein (unter 1 Minute je Weg), weil sie nur einen Teil
+  der Wege berührt. Für die Ortsteile an ihrer Strecke ist sie deutlich größer.
+
+Grenzen: Gerechnet ist nur die Fahrzeit nach Fahrplan, nicht die Kosten für Personal und
+Fahrzeuge, nicht die Nachfrage. Die Zusatzfahrten übernehmen die Fahrzeiten von 23 Uhr. Alle
+Maßnahmen stehen in [`results/tables/massnahmen.csv`](results/tables/massnahmen.csv).
+
 ## Der Weg zur Haltestelle
 
 ![Drei Karten von Leipzig: Fußweg von jeder bewohnten Zelle zur nächsten Abfahrt, tagsüber, nachts und am Sonntag](results/figures/weg_zur_haltestelle.png)
@@ -393,6 +433,7 @@ python -m anbindung.reach tagesgang   # Reichweite für jede Stunde (rund eine S
 python -m anbindung.heimweg           # Ausgehviertel und Heimweg bei Nacht
 python -m anbindung.viertel           # Viertel zu Viertel: Freunde besuchen (rund 2 Minuten)
 python -m anbindung.schluss           # Wann ist Schluss? (rund 8 Minuten beim ersten Mal)
+python -m anbindung.massnahmen        # Maßnahmen im Nachtnetz (rund 17 Minuten; mit "schaubild" nur das Bild)
 python -m anbindung.schaubilder       # vier Schaubilder für den Bericht
 python -m anbindung.report "/mnt/c/Users/PC/Desktop/Projekte/OEPNV-Anbindung/Bericht.pdf"   # Bericht als PDF (druckt mit Chrome unter Windows)
 pytest
@@ -418,7 +459,7 @@ Der Aufbau folgt [Cookiecutter Data Science](https://cookiecutter-data-science.d
 
 | Ordner | Inhalt |
 |---|---|
-| `src/anbindung/` | der Code als Python-Paket (`config.py` Einstellungen, `gtfs.py` Fahrplan, `places.py` Ortsteile und Einwohner, `walk.py` Fußwege, `access.py` Weg zur Haltestelle, `router.py` Reisezeit-Rechner, `reach.py` Reisezeit von Tür zu Tür und Reichweite, `nightlife.py` Ausgehviertel und junge Einwohner, `heimweg.py` Heimweg bei Nacht, `viertel.py` Viertel zu Viertel, `schluss.py` Wann ist Schluss, `abgleich.py` Prüfung gegen die Fahrplanauskunft, `schaubilder.py` Schaubilder für den Bericht, `report.py` Bericht als PDF, `plots.py` Abbildungen) |
+| `src/anbindung/` | der Code als Python-Paket (`config.py` Einstellungen, `gtfs.py` Fahrplan, `places.py` Ortsteile und Einwohner, `walk.py` Fußwege, `access.py` Weg zur Haltestelle, `router.py` Reisezeit-Rechner, `reach.py` Reisezeit von Tür zu Tür und Reichweite, `nightlife.py` Ausgehviertel und junge Einwohner, `heimweg.py` Heimweg bei Nacht, `viertel.py` Viertel zu Viertel, `schluss.py` Wann ist Schluss, `massnahmen.py` Maßnahmen im Nachtnetz, `abgleich.py` Prüfung gegen die Fahrplanauskunft, `schaubilder.py` Schaubilder für den Bericht, `report.py` Bericht als PDF, `plots.py` Abbildungen) |
 | `tests/` | Tests, laufen ohne Daten und ohne Internet |
 | `notebooks/` | Jupyter-Notebooks, eins pro Schritt |
 | `data/` | Daten (nicht im Repo) |

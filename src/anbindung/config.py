@@ -182,6 +182,18 @@ SCHLUSS_FIRST_HOUR, SCHLUSS_LAST_HOUR = 18, 29
 SCHLUSS_EXTRA_MIN = 10.0
 SCHLUSS_FROM_HOUR = 20
 
+# --- Was wäre, wenn: Maßnahmen im Nachtnetz -----------------------------------------------------
+
+# Gerechnet wird die Nacht auf Sonntag (Kalendertag, erste und letzte Startzeit)
+MEASURE_NIGHT = (date(2026, 11, 29), "00:00", "04:00")
+MEASURE_AGENCY = "186"  # Leipziger Verkehrsbetriebe im MDV-Fahrplan
+# "Linie fährt nachts weiter": je Richtung die häufigste Fahrt aus der Stunde ab
+# MEASURE_TEMPLATE_HOUR (am Abend davor), stündlich wiederholt bis MEASURE_END_HOUR Uhr
+MEASURE_TEMPLATE_HOUR = 23
+MEASURE_END_HOUR = 5
+# Linien, die nach MEASURE_ALL_NIGHT_HOUR Uhr noch fahren, gelten schon als Nachtlinien
+MEASURE_ALL_NIGHT_HOUR = 2
+
 # Beispiel für die Karte in der README: Start am Halt mit diesem Namen (genauer: an der
 # bewohnten Zelle, die ihm am nächsten liegt)
 EXAMPLE_START = ("Leipzig, Lausen", "Lausen (Endstelle der Linie 1)")
