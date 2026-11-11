@@ -8,9 +8,9 @@ MDV (LVB, S-Bahn, Regionalbus) wird für jeden der 63 Ortsteile berechnet, wie w
 ![Python 3.12](https://img.shields.io/badge/python-3.12-2a78d6)
 [![License: MIT](https://img.shields.io/badge/license-MIT-1baf7a)](LICENSE)
 
-> **Stand:** Schritt 2 von 6 (November 2026). Fahrplan, Ortsteile und Einwohner sind geladen,
-> das erste Ergebnis ist der Fußweg zur nächsten Abfahrt. Die Leitfrage (30 Minuten Fahrt)
-> folgt ab Schritt 3. Unabhängiges Studienprojekt, nicht im Auftrag der Stadt, der
+> **Stand:** Schritt 3 von 6 (November 2026). Der Reisezeit-Rechner steht und ist geprüft,
+> bisher gibt es die 30-Minuten-Reichweite für einen Beispiel-Startpunkt. Die Auswertung für
+> alle 63 Ortsteile folgt in Schritt 4. Unabhängiges Studienprojekt, nicht im Auftrag der Stadt, der
 > LVB oder des MDV.
 
 <details>
@@ -18,9 +18,9 @@ MDV (LVB, S-Bahn, Regionalbus) wird für jeden der 63 Ortsteile berechnet, wie w
 
 How well is each of Leipzig's 63 districts connected by public transport? From the open GTFS
 timetable of the regional transport association (MDV) this project computes how far you get
-within 30 minutes, by day, at night and at the weekend. Status: step 2 of 6. First result: by day
-90 % of residents live within a five-minute walk of a departure, at night 70 %. The 30-minute
-travel question follows from step 3. The project is written in German because it addresses
+within 30 minutes, by day, at night and at the weekend. Status: step 3 of 6. By day 90 % of residents
+live within a five-minute walk of a departure, at night 70 %. The door-to-door router
+(connection scan) works and is tested; results for all districts follow in step 4. The project is written in German because it addresses
 the city of Leipzig.
 
 </details>
@@ -31,7 +31,7 @@ the city of Leipzig.
 |---|---|---|
 | 1 | Fahrplandaten laden, lesen und prüfen (`python -m anbindung.gtfs`) | fertig |
 | 2 | Ortsteile, Einwohner und Startpunkte; Fußwege zu den Halten (`python -m anbindung.access`) | fertig |
-| 3 | Reisezeit-Rechner: Wohin kommt man von einem Punkt in 30 Minuten, mit Umsteigen? | offen |
+| 3 | Reisezeit-Rechner: Wohin kommt man von einem Punkt in 30 Minuten, mit Umsteigen? (`python -m anbindung.reach`) | fertig |
 | 4 | Kennzahlen je Ortsteil für die drei Zeitfenster, Karten und Rangliste | offen |
 | 5 | Prüfung von Hand: Stichproben gegen die Fahrplanauskunft | offen |
 | 6 | Bericht als PDF für Laien und interaktive Karte | offen |
@@ -62,6 +62,29 @@ Die Werte je Ortsteil stehen in [`results/tables/haltestellen_naehe.csv`](result
 **Einschränkungen:** Die Gehzeit ist aus der Luftlinie geschätzt (4,8 km/h, Umwegfaktor 1,3) und
 kennt keine Flüsse und Bahndämme. Der Fahrplan ist der Soll-Fahrplan, Ausfälle und Verspätungen
 fehlen. Eine Abfahrt in der Nähe sagt noch nicht, wohin man damit kommt: Das klärt Schritt 3.
+
+## Der Reisezeit-Rechner
+
+![Drei Karten von Leipzig: Welche bewohnten Zellen erreicht man von Lausen in 30 Minuten, tagsüber, nachts und am Sonntag](results/figures/reichweite_beispiel.png)
+
+Eine Reise geht von Tür zu Tür: Fußweg zum Halt, Warten, Fahren mit Umsteigen, Fußweg zum
+Ziel. Wenn Laufen schneller ist, läuft man ganz. Das Beispiel startet in Lausen an der
+Endstelle der Linie 1: Tagsüber liegen 66.791 Leipziger in 30 Minuten Reichweite (11 %),
+sonntags 57.983 und nachts 20.081.
+
+So wird gerechnet:
+
+- **Verfahren:** Connection Scan. Der Fahrplan wird in Verbindungen zerlegt (eine Fahrt von
+  einem Halt zum nächsten), nach Abfahrt sortiert und einmal von vorn nach hinten durchgegangen.
+  Alle 8.351 Startpunkte werden dabei gleichzeitig gerechnet (0,4 Sekunden je Startzeit).
+- **Umsteigen:** frühestens 2 Minuten nach der Ankunft, auch zu einem Mast in bis zu
+  5 Gehminuten Entfernung (Fußweg plus 1 Minute, mindestens 2 Minuten).
+- **Startzeit:** Im Zeitfenster wird alle 5 Minuten gestartet. Ein Ziel gilt als erreichbar,
+  wenn es bei mindestens der Hälfte der Starts in 30 Minuten klappt (Median der Reisezeit).
+- **Geprüft:** Auf 25 zufälligen Fahrplänen liefert der Rechner dieselben Ankunftszeiten wie
+  eine zweite, anders gebaute Rechnung (Dijkstra über Halte). Im echten Fahrplan stimmen
+  Stichproben mit den Direktfahrten überein, zum Beispiel Connewitzer Kreuz ab 7:30,
+  Hauptbahnhof an 7:45 mit der Linie 10. Der Abgleich mit der Fahrplanauskunft folgt in Schritt 5.
 
 ## Die Daten in Zahlen
 
@@ -105,7 +128,7 @@ Der Aufbau folgt [Cookiecutter Data Science](https://cookiecutter-data-science.d
 
 | Ordner | Inhalt |
 |---|---|
-| `src/anbindung/` | der Code als Python-Paket (`config.py` Einstellungen, `gtfs.py` Fahrplan, `places.py` Ortsteile und Einwohner, `walk.py` Fußwege, `access.py` Weg zur Haltestelle, `plots.py` Abbildungen) |
+| `src/anbindung/` | der Code als Python-Paket (`config.py` Einstellungen, `gtfs.py` Fahrplan, `places.py` Ortsteile und Einwohner, `walk.py` Fußwege, `access.py` Weg zur Haltestelle, `router.py` Reisezeit-Rechner, `reach.py` Reisezeit von Tür zu Tür, `plots.py` Abbildungen) |
 | `tests/` | Tests, laufen ohne Daten und ohne Internet |
 | `notebooks/` | Jupyter-Notebooks, eins pro Schritt |
 | `data/` | Daten (nicht im Repo) |

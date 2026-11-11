@@ -4,6 +4,7 @@ import textwrap
 from pathlib import Path
 
 import geopandas as gpd
+import numpy as np
 import matplotlib
 
 matplotlib.use("Agg")  # nur Dateien schreiben, kein Fenster öffnen
@@ -51,6 +52,16 @@ WALK_CLASSES = [
     (15, "#c2dbf8", "10 bis 15"),
     (float("inf"), ORANGE, "über 15: keine Abfahrt in Gehweite"),
 ]
+
+
+# Übliche Reisezeit von Tür zu Tür: Obergrenze der Klasse in Minuten, Farbe, Beschriftung
+RIDE_CLASSES = [
+    (10, "#0d366b", "bis 10 Minuten"),
+    (20, "#3987e5", "10 bis 20"),
+    (30, "#9ec5f4", "20 bis 30"),
+    (float("inf"), "#dcdad2", "nicht in 30 Minuten"),
+]
+WEEKDAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
 
 
 def de(value: float, digits: int = 0) -> str:
@@ -124,7 +135,6 @@ def stop_access(cells: pd.DataFrame, districts: gpd.GeoDataFrame) -> Path:
 
     outline = districts.dissolve()
     for ax, window in zip(axes, windows):
-        day, start, end = config.TIME_WINDOWS[window]
         part = cells[cells["window"] == window]
         outline.plot(ax=ax, color=CITY_FILL, edgecolor="none", zorder=0)
         lower = -1.0
@@ -135,10 +145,7 @@ def stop_access(cells: pd.DataFrame, districts: gpd.GeoDataFrame) -> Path:
             lower = upper
         districts.boundary.plot(ax=ax, color=AXIS, lw=0.35, zorder=3)
         outline.boundary.plot(ax=ax, color=MUTED, lw=0.7, zorder=4)
-        weekday = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag",
-                   "Sonntag"][day.weekday()]
-        ax.set_title(f"{window[0].upper()}{window[1:]}: {weekday}, {int(start[:2])} bis {int(end[:2])} Uhr",
-                     loc="left", fontsize=10.5, fontweight="bold", pad=6)
+        ax.set_title(_window_title(window), loc="left", fontsize=10.5, fontweight="bold", pad=6)
         ax.set_axis_off()
         ax.set_aspect("equal")
 
@@ -148,3 +155,59 @@ def stop_access(cells: pd.DataFrame, districts: gpd.GeoDataFrame) -> Path:
                handletextpad=0.3, columnspacing=1.6)
     fig.text(0.03, 0.012, CREDIT, fontsize=7, color=MUTED)
     return save(fig, "weg_zur_haltestelle")
+
+
+def _window_title(window: str) -> str:
+    day, start, end = config.TIME_WINDOWS[window]
+    return (f"{window[0].upper()}{window[1:]}: {WEEKDAYS[day.weekday()]}, "
+            f"{int(start[:2])} bis {int(end[:2])} Uhr")
+
+
+def reach_example(cells: gpd.GeoDataFrame, districts: gpd.GeoDataFrame, origin: int, label: str,
+                  minutes: dict[str, np.ndarray]) -> Path:
+    """Drei Karten: Wie weit kommt man von einem Startpunkt in 30 Minuten?
+
+    `minutes[fenster]` ist die übliche Reisezeit von der Zelle `origin` zu jeder Zelle
+    (reach.usual_minutes), unendlich für Ziele außerhalb der 30 Minuten.
+    """
+    use_style()
+    total = cells["residents"].sum()
+    reached = {w: cells.loc[np.isfinite(m), "residents"].sum() for w, m in minutes.items()}
+
+    fig, axes = plt.subplots(1, 3, figsize=(13, 7.0))
+    fig.subplots_adjust(left=0.03, right=0.97, top=0.63, bottom=0.085, wspace=0.04)
+    _heading(
+        fig,
+        f"Von {label.split(' (')[0]} erreicht man tagsüber in 30 Minuten "
+        f"{de(reached['tagsüber'])} Leipziger, nachts {de(reached['nachts'])}",
+        f"Start: {label}. Reisezeit von Tür zu Tür zu jeder bewohnten 100-m-Zelle: Fußweg, "
+        "Warten, Fahren mit Umsteigen, Fußweg. Gezeigt ist die übliche Zeit, der Median über "
+        f"Starts alle {config.START_STEP_MIN} Minuten im Zeitfenster.",
+        0.03, 0.97, 78)
+    _tiles(fig, [(de(reached[w]), f"Einwohner erreichbar, {w} ({de(100 * reached[w] / total)} %)")
+                 for w in ("tagsüber", "Wochenende", "nachts")], 0.03, 0.80, 0.94)
+
+    outline = districts.dissolve()
+    for ax, (window, values) in zip(axes, minutes.items()):
+        outline.plot(ax=ax, color=CITY_FILL, edgecolor="none", zorder=0)
+        lower = -1.0
+        for upper, colour, _ in reversed(RIDE_CLASSES):  # Graues zuerst, Erreichbares obenauf
+            lower = max([u for u, _, _ in RIDE_CLASSES if u < upper], default=-1.0)
+            group = cells[(values > lower) & (values <= upper)]
+            ax.scatter(group["x"], group["y"], s=1.6, marker="s", color=colour, linewidths=0,
+                       zorder=2)
+        districts.boundary.plot(ax=ax, color=AXIS, lw=0.35, zorder=3)
+        outline.boundary.plot(ax=ax, color=MUTED, lw=0.7, zorder=4)
+        ax.scatter(cells["x"].iloc[origin], cells["y"].iloc[origin], s=46, color=ORANGE,
+                   edgecolors=SURFACE, linewidths=1.2, zorder=6)
+        ax.set_title(_window_title(window), loc="left", fontsize=10.5, fontweight="bold", pad=6)
+        ax.set_axis_off()
+        ax.set_aspect("equal")
+
+    handles = [Line2D([], [], marker="o", ls="", color=ORANGE, markersize=7, label="Start")]
+    handles += [Line2D([], [], marker="s", ls="", color=colour, markersize=7, label=text)
+                for _, colour, text in RIDE_CLASSES]
+    fig.legend(handles=handles, loc="lower left", bbox_to_anchor=(0.03, 0.035), ncol=5,
+               fontsize=9, handletextpad=0.3, columnspacing=1.6)
+    fig.text(0.03, 0.012, CREDIT, fontsize=7, color=MUTED)
+    return save(fig, "reichweite_beispiel")

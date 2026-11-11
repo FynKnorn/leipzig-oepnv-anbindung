@@ -23,11 +23,11 @@ TABLES = {
     "11,werktag,frueh\n"
     "N9,werktag,nacht\n",
     # "frueh" fährt um 7 von A1 nach B, "nacht" um 25:10 (also 1:10 am Folgetag) von B nach A1
-    "stop_times": "trip_id,stop_id,stop_sequence,pickup_type,arrival_time,departure_time\n"
-    "frueh,A1,0,0,07:00:00,07:00:00\n"
-    "frueh,B,1,0,07:12:00,07:12:00\n"
-    "nacht,B,0,0,25:10:00,25:10:00\n"
-    "nacht,A1,1,0,25:22:00,25:22:00\n",
+    "stop_times": "trip_id,stop_id,stop_sequence,pickup_type,drop_off_type,arrival_time,departure_time\n"
+    "frueh,A1,0,0,0,07:00:00,07:00:00\n"
+    "frueh,B,1,0,0,07:12:00,07:12:00\n"
+    "nacht,B,0,0,0,25:10:00,25:10:00\n"
+    "nacht,A1,1,0,0,25:22:00,25:22:00\n",
 }
 
 

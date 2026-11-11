@@ -70,6 +70,15 @@ WALK_DETOUR = 1.3
 NEAR_STOP_MIN = 5.0  # "in der Nähe": höchstens 5 Gehminuten (rund 300 m Luftlinie)
 MAX_WALK_MIN = 15.0  # weiter läuft in diesem Modell niemand zu einer Haltestelle
 
+# --- Umsteigen ----------------------------------------------------------------------------------
+
+# Zwischen Ankunft und Weiterfahrt mit einer anderen Fahrt müssen mindestens MIN_CHANGE_S
+# vergehen (im Fahrplan des MDV stehen für die meisten Haltestellen 2 bis 3 Minuten). Zu einem
+# anderen Mast in der Nähe kommt der Fußweg dazu, plus CHANGE_BUFFER_S zum Orientieren.
+MIN_CHANGE_S = 120
+CHANGE_BUFFER_S = 60
+TRANSFER_WALK_MIN = 5.0  # so weit läuft man beim Umsteigen höchstens zu einem anderen Mast
+
 # --- Die drei Zeitfenster der Leitfrage ---------------------------------------------------------
 
 # Name -> (Tag, Abfahrt von, Abfahrt bis). Ein Fenster statt einer einzelnen Uhrzeit, weil sonst
@@ -81,3 +90,10 @@ TIME_WINDOWS = {
     "Wochenende": (date(2026, 11, 29), "10:00", "12:00"),  # Sonntag
 }
 TRAVEL_BUDGET_MIN = 30  # "Wie weit kommt man in 30 Minuten?"
+# Die Reisezeit hängt davon ab, wann man losgeht. Deshalb wird im Zeitfenster alle START_STEP_MIN
+# Minuten gestartet; die "übliche" Reisezeit zu einem Ziel ist der Median über diese Starts.
+START_STEP_MIN = 5
+
+# Beispiel für die Karte in der README: Start am Halt mit diesem Namen (genauer: an der
+# bewohnten Zelle, die ihm am nächsten liegt)
+EXAMPLE_START = ("Leipzig, Lausen", "Lausen (Endstelle der Linie 1)")
