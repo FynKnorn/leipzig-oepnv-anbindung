@@ -98,8 +98,9 @@ nicht.
   Aufschlag aus Connewitz (Wolfgang-Heinze-Straße), am kleinsten aus der Innenstadt.
 - **Wer den Fahrplan kennt, kommt aus der Innenstadt so gut heim wie am Tag,** aus Connewitz
   und von der Georg-Schumann-Straße nicht: Dort bleibt auch mit Planung ein deutlicher Abstand.
-- **Das Rad schlägt den Nahverkehr von jedem Ausgehviertel aus,** nachts wie am Tag (15 km/h
-  angenommen).
+- **Das Rad ist fast überall die schnellste Wahl** (15 km/h angenommen). Nur von der
+  Reichsstraße kommen nachts mit Fahrplan etwas mehr junge Leipziger in 30 Minuten heim als mit
+  dem Rad (80,7 gegen 78,8 %).
 
 ![Die 15 Verbindungen mit dem größten Nachholbedarf: Heimweg am Tag, nachts, mit dem Rad und zu Fuß](results/figures/heimweg_rangliste.png)
 
@@ -107,9 +108,9 @@ nicht.
 werden „verlorene Stunden“ gerechnet: Aufschlag der Nacht gegenüber dem Tag, mal junge Einwohner
 am Ziel, mal Lokale im Viertel. Das Maß sagt nicht, wie viele Menschen fahren, sondern wo viele
 fahren könnten und lange brauchen. Ortsteile in Laufweite (unter 25 Gehminuten) bleiben außen
-vor. Vorn liegen Verbindungen quer zur Innenstadt, zum Beispiel Eisenbahnstraße nach
-Südvorstadt (nachts 52 statt 34 Minuten, mit dem Rad 23) und Karl-Heine-Straße nach Südvorstadt
-(46 statt 27 Minuten, zu Fuß 51). Alle 467 Verbindungen stehen in
+vor. Die ersten drei Plätze führen nach Reudnitz-Thonberg, wo mit 6.606 die meisten jungen
+Leipziger wohnen. Danach folgen Eisenbahnstraße nach Südvorstadt (nachts 52 statt 34 Minuten,
+mit dem Rad 23) und Karl-Heine-Straße nach Südvorstadt (46 statt 27 Minuten, zu Fuß 51). Alle 467 Verbindungen stehen in
 [`results/tables/heimweg_verbindungen.csv`](results/tables/heimweg_verbindungen.csv).
 
 ![Acht kleine Karten: Wie viel länger dauert der Heimweg nachts aus jedem Ausgehviertel](results/figures/heimweg_nachts.png)
