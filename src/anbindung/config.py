@@ -69,6 +69,7 @@ WALK_SPEED_M_PER_MIN = 80.0  # 4,8 km/h
 WALK_DETOUR = 1.3
 NEAR_STOP_MIN = 5.0  # "in der Nähe": höchstens 5 Gehminuten (rund 300 m Luftlinie)
 MAX_WALK_MIN = 15.0  # weiter läuft in diesem Modell niemand zu einer Haltestelle
+WALK_STEP_S = 15  # Fußwege von und zu Halten werden auf volle 15 Sekunden aufgerundet
 
 # --- Umsteigen ----------------------------------------------------------------------------------
 

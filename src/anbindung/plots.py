@@ -211,3 +211,104 @@ def reach_example(cells: gpd.GeoDataFrame, districts: gpd.GeoDataFrame, origin: 
                fontsize=9, handletextpad=0.3, columnspacing=1.6)
     fig.text(0.03, 0.012, CREDIT, fontsize=7, color=MUTED)
     return save(fig, "reichweite_beispiel")
+
+
+# Erreichbare Einwohner in 30 Minuten: Obergrenze der Klasse, Farbe, Beschriftung
+REACH_CLASSES = [
+    (10_000, "#f2a65a", "unter 10.000"),
+    (25_000, "#cde2fb", "10.000 bis 25.000"),
+    (50_000, "#9ec5f4", "bis 50.000"),
+    (100_000, "#5c9be8", "bis 100.000"),
+    (200_000, "#256abf", "bis 200.000"),
+    (float("inf"), "#0d366b", "über 200.000"),
+]
+
+
+def _city_mean(cells: pd.DataFrame, reached: pd.DataFrame) -> pd.Series:
+    """Wie viele Leipziger erreicht ein Einwohner im Schnitt? (je Zeitfenster)"""
+    return reached.mul(cells["residents"], axis=0).sum() / cells["residents"].sum()
+
+
+def reach_maps(cells: gpd.GeoDataFrame, districts: gpd.GeoDataFrame, reached: pd.DataFrame) -> Path:
+    """Drei Karten: Wie viele Leipziger erreicht man von jeder bewohnten Zelle in 30 Minuten?"""
+    use_style()
+    mean = _city_mean(cells, reached)
+    fig, axes = plt.subplots(1, 3, figsize=(13, 7.0))
+    fig.subplots_adjust(left=0.03, right=0.97, top=0.63, bottom=0.085, wspace=0.04)
+    _heading(
+        fig,
+        f"In 30 Minuten erreicht man tagsüber {de(round(mean['tagsüber'], -3))} "
+        f"Leipziger, nachts {de(round(mean['nachts'], -3))}",
+        "Für jede bewohnte 100-m-Zelle: Wie viele Einwohner wohnen in 30 Minuten Reichweite von "
+        "Tür zu Tür? Ein Ziel zählt, wenn es bei mehr als der Hälfte der Starts im Zeitfenster "
+        f"klappt (Start alle {config.START_STEP_MIN} Minuten).",
+        0.03, 0.97, 78)
+    total = cells["residents"].sum()
+    _tiles(fig, [(de(round(mean[w], -2)), f"im Schnitt erreichbar, {w} ({de(100 * mean[w] / total)} % der Stadt)")
+                 for w in ("tagsüber", "Wochenende", "nachts")], 0.03, 0.80, 0.94)
+
+    outline = districts.dissolve()
+    for ax, window in zip(axes, reached.columns):
+        outline.plot(ax=ax, color=CITY_FILL, edgecolor="none", zorder=0)
+        lower = -1.0
+        for upper, colour, _ in REACH_CLASSES:
+            group = cells[(reached[window] > lower) & (reached[window] <= upper)]
+            ax.scatter(group["x"], group["y"], s=1.6, marker="s", color=colour, linewidths=0,
+                       zorder=2)
+            lower = upper
+        districts.boundary.plot(ax=ax, color=AXIS, lw=0.35, zorder=3)
+        outline.boundary.plot(ax=ax, color=MUTED, lw=0.7, zorder=4)
+        ax.set_title(_window_title(window), loc="left", fontsize=10.5, fontweight="bold", pad=6)
+        ax.set_axis_off()
+        ax.set_aspect("equal")
+
+    fig.legend(handles=[Line2D([], [], marker="s", ls="", color=colour, markersize=7, label=text)
+                        for _, colour, text in REACH_CLASSES],
+               title="Erreichbare Einwohner", alignment="left", title_fontsize=9,
+               loc="lower left", bbox_to_anchor=(0.03, 0.03), ncol=6, fontsize=9,
+               handletextpad=0.3, columnspacing=1.6)
+    fig.text(0.03, 0.012, CREDIT, fontsize=7, color=MUTED)
+    return save(fig, "reichweite_karten")
+
+
+def reach_ranking(table: pd.DataFrame) -> Path:
+    """Alle Ortsteile untereinander, nach der Reichweite tagsüber sortiert, mit Sonntag und Nacht."""
+    use_style()
+    table = table.sort_values("erreichbar_tagsüber").reset_index(drop=True)
+    best, worst = table.iloc[-1], table.iloc[0]
+    series = [("erreichbar_tagsüber", BLUE, "tagsüber (Dienstag, 7 bis 9 Uhr)"),
+              ("erreichbar_wochenende", AQUA, "Wochenende (Sonntag, 10 bis 12 Uhr)"),
+              ("erreichbar_nachts", ORANGE, "nachts (Dienstag, 1 bis 3 Uhr)")]
+
+    fig, ax = plt.subplots(figsize=(8.6, 14.2))
+    fig.subplots_adjust(left=0.30, right=0.95, top=0.885, bottom=0.075)
+    factor = best["erreichbar_tagsüber"] / worst["erreichbar_tagsüber"]
+    fig.text(0.04, 0.985, textwrap.fill(
+        f"Im Ortsteil {best['ortsteil']} erreicht man {de(factor)}-mal so viele Menschen wie "
+        f"in {worst['ortsteil']}", 52), fontsize=16, fontweight="bold", va="top", linespacing=1.15)
+    fig.text(0.04, 0.94, textwrap.fill(
+        "Einwohner Leipzigs in 30 Minuten Reichweite von Tür zu Tür, Durchschnitt über die "
+        "Einwohner des Ortsteils. Sortiert nach dem Wert tagsüber.", 88),
+        fontsize=10, color=SECONDARY, va="top", linespacing=1.4)
+
+    rows = np.arange(len(table))
+    ax.hlines(rows, table["erreichbar_nachts"] / 1000, table["erreichbar_tagsüber"] / 1000,
+              color=GRID, lw=2.2, zorder=1)
+    for column, colour, label in series:
+        ax.scatter(table[column] / 1000, rows, s=26, color=colour, zorder=3, label=label,
+                   edgecolors=SURFACE, linewidths=0.6)
+    ax.set_yticks(rows, table["ortsteil"], fontsize=8.5)
+    ax.set_ylim(-0.8, len(table) - 0.2)
+    ax.set_xlim(0, None)
+    ax.set_xlabel("Erreichbare Einwohner in 30 Minuten (in Tausend)", color=SECONDARY)
+    ax.xaxis.grid(True, color=GRID, lw=0.6)
+    ax.set_axisbelow(True)
+    ax.tick_params(length=0, labelcolor=SECONDARY)
+    ax.tick_params(axis="y", labelcolor=INK)
+    for side in ("top", "right", "left"):
+        ax.spines[side].set_visible(False)
+    ax.spines["bottom"].set_color(AXIS)
+    fig.legend(loc="upper left", bbox_to_anchor=(0.03, 0.915), ncol=3, fontsize=8.5,
+               handletextpad=0.2, columnspacing=1.2)
+    fig.text(0.04, 0.012, textwrap.fill(CREDIT, 120), fontsize=7, color=MUTED, linespacing=1.4)
+    return save(fig, "reichweite_rangliste")

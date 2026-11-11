@@ -8,9 +8,10 @@ MDV (LVB, S-Bahn, Regionalbus) wird für jeden der 63 Ortsteile berechnet, wie w
 ![Python 3.12](https://img.shields.io/badge/python-3.12-2a78d6)
 [![License: MIT](https://img.shields.io/badge/license-MIT-1baf7a)](LICENSE)
 
-> **Stand:** Schritt 3 von 6 (November 2026). Der Reisezeit-Rechner steht und ist geprüft,
-> bisher gibt es die 30-Minuten-Reichweite für einen Beispiel-Startpunkt. Die Auswertung für
-> alle 63 Ortsteile folgt in Schritt 4. Unabhängiges Studienprojekt, nicht im Auftrag der Stadt, der
+> **Stand:** Schritt 4 von 6 (November 2026). Die 30-Minuten-Reichweite ist für alle
+> 63 Ortsteile und drei Zeitfenster gerechnet. Offen sind die Prüfung gegen die
+> Fahrplanauskunft und der Bericht; geplant sind außerdem ein Tagesgang über alle Stunden und
+> eine Auswertung der Ausgehviertel bei Nacht. Unabhängiges Studienprojekt, nicht im Auftrag der Stadt, der
 > LVB oder des MDV.
 
 <details>
@@ -18,9 +19,10 @@ MDV (LVB, S-Bahn, Regionalbus) wird für jeden der 63 Ortsteile berechnet, wie w
 
 How well is each of Leipzig's 63 districts connected by public transport? From the open GTFS
 timetable of the regional transport association (MDV) this project computes how far you get
-within 30 minutes, by day, at night and at the weekend. Status: step 3 of 6. By day 90 % of residents
-live within a five-minute walk of a departure, at night 70 %. The door-to-door router
-(connection scan) works and is tested; results for all districts follow in step 4. The project is written in German because it addresses
+within 30 minutes, by day, at night and at the weekend. Status: step 4 of 6. Within 30 minutes door to
+door a resident reaches 133,000 fellow residents on a weekday morning, 114,500 on a Sunday
+and 49,900 at night, with a factor of almost 200 between the best and the worst district.
+Still open: the check against the official journey planner and the report. The project is written in German because it addresses
 the city of Leipzig.
 
 </details>
@@ -32,11 +34,37 @@ the city of Leipzig.
 | 1 | Fahrplandaten laden, lesen und prüfen (`python -m anbindung.gtfs`) | fertig |
 | 2 | Ortsteile, Einwohner und Startpunkte; Fußwege zu den Halten (`python -m anbindung.access`) | fertig |
 | 3 | Reisezeit-Rechner: Wohin kommt man von einem Punkt in 30 Minuten, mit Umsteigen? (`python -m anbindung.reach`) | fertig |
-| 4 | Kennzahlen je Ortsteil für die drei Zeitfenster, Karten und Rangliste | offen |
+| 4 | Kennzahlen je Ortsteil für die drei Zeitfenster, Karten und Rangliste (`python -m anbindung.reach`) | fertig |
 | 5 | Prüfung von Hand: Stichproben gegen die Fahrplanauskunft | offen |
 | 6 | Bericht als PDF für Laien und interaktive Karte | offen |
 
-## Erstes Ergebnis: der Weg zur Haltestelle
+## Ergebnis: Wie weit kommt man in 30 Minuten?
+
+![Drei Karten von Leipzig: Wie viele Einwohner erreicht man von jeder bewohnten Zelle in 30 Minuten, tagsüber, nachts und am Sonntag](results/figures/reichweite_karten.png)
+
+Die Kennzahl ist die Zahl der Leipziger, die in 30 Minuten Reichweite von Tür zu Tür wohnen.
+Je Ortsteil ist sie der Durchschnitt über seine Einwohner.
+
+| | tagsüber (Di, 7 bis 9 Uhr) | Wochenende (So, 10 bis 12 Uhr) | nachts (Di, 1 bis 3 Uhr) |
+|---|---|---|---|
+| Stadtweit im Schnitt erreichbar | 132.951 (22 %) | 114.467 (19 %) | 49.892 (8 %) |
+| Bester Ortsteil | Zentrum: 342.911 | Zentrum: 323.846 | Zentrum-Südost: 92.189 |
+| Schlechtester Ortsteil | Althen-Kleinpösna: 1.758 | Althen-Kleinpösna: 1.684 | Seehausen: 1.661 |
+
+- **Zwischen Zentrum und Rand liegt der Faktor 195.** Im Ortsteil Zentrum erreicht man tagsüber
+  342.911 Menschen, in Althen-Kleinpösna 1.758.
+- **Nachts schrumpft die Stadt auf gut ein Drittel.** Im mittleren Ortsteil bleiben nachts 39 %
+  der Reichweite vom Tag, im Zentrum nur 22 %. Die besten Werte der Nacht entsprechen etwa dem,
+  was man in 30 Minuten zu Fuß schafft.
+- **Am Rand ändert die Nacht nichts mehr.** In Althen-Kleinpösna und
+  Hartmannsdorf-Knautnaundorf ist die Reichweite tagsüber kaum größer als nachts: Auch am Tag
+  kommt man in 30 Minuten fast nur so weit, wie die Füße tragen.
+
+![Alle 63 Ortsteile nach Reichweite sortiert, mit den Werten für Tag, Sonntag und Nacht](results/figures/reichweite_rangliste.png)
+
+Alle Werte je Ortsteil stehen in [`results/tables/reichweite.csv`](results/tables/reichweite.csv).
+
+## Der Weg zur Haltestelle
 
 ![Drei Karten von Leipzig: Fußweg von jeder bewohnten Zelle zur nächsten Abfahrt, tagsüber, nachts und am Sonntag](results/figures/weg_zur_haltestelle.png)
 
@@ -80,7 +108,10 @@ So wird gerechnet:
 - **Umsteigen:** frühestens 2 Minuten nach der Ankunft, auch zu einem Mast in bis zu
   5 Gehminuten Entfernung (Fußweg plus 1 Minute, mindestens 2 Minuten).
 - **Startzeit:** Im Zeitfenster wird alle 5 Minuten gestartet. Ein Ziel gilt als erreichbar,
-  wenn es bei mindestens der Hälfte der Starts in 30 Minuten klappt (Median der Reisezeit).
+  wenn es bei mehr als der Hälfte der Starts in 30 Minuten klappt (Median der Reisezeit).
+- **Alle auf einmal:** Für alle 8.351 mal 8.351 Paare aus Start und Ziel gibt es eine schnelle
+  Rechnung (rund 7 Minuten für alle drei Zeitfenster). Sie liefert in den Tests und für das
+  Beispiel Lausen exakt dasselbe wie die Einzelrechnung.
 - **Geprüft:** Auf 25 zufälligen Fahrplänen liefert der Rechner dieselben Ankunftszeiten wie
   eine zweite, anders gebaute Rechnung (Dijkstra über Halte). Im echten Fahrplan stimmen
   Stichproben mit den Direktfahrten überein, zum Beispiel Connewitzer Kreuz ab 7:30,

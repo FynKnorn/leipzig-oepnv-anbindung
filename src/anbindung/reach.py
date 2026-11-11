@@ -16,6 +16,9 @@ import geopandas as gpd
 import numpy as np
 import pandas as pd
 
+from scipy import sparse
+from scipy.spatial import cKDTree
+
 from anbindung import config, gtfs, places, router, walk
 
 
@@ -33,8 +36,10 @@ def network(feed: Path, cells: gpd.GeoDataFrame | None = None) -> Network:
     cells = places.cells() if cells is None else cells
     stops = gtfs.masts(feed)
     xy = stops[["x", "y"]].to_numpy()
-    return Network(cells, stops, walk.links(cells[["x", "y"]].to_numpy(), xy),
-                   router.footpaths(xy))
+    links = walk.links(cells[["x", "y"]].to_numpy(), xy)
+    step = config.WALK_STEP_S / 60
+    links["minutes"] = np.ceil(links["minutes"] / step) * step
+    return Network(cells, stops, links, router.footpaths(xy))
 
 
 def start_times(window: str) -> list[int]:
@@ -82,10 +87,103 @@ def usual_minutes(feed: Path, net: Network, origins: np.ndarray, window: str) ->
     return np.median(runs, axis=0)
 
 
+# --- Alle Startpunkte auf einmal ----------------------------------------------------------------
+#
+# door_to_door() rechnet jede Reisezeit einzeln aus und ist für 8.351 x 8.351 Paare zu langsam.
+# Für die Frage "in 30 Minuten erreichbar, ja oder nein?" geht es schneller: Ein Ziel ist
+# erreichbar, wenn an einem Halt in seiner Gehweite noch genug Zeit für den Fußweg übrig ist.
+# Die Fußwege sind auf 15 Sekunden gerundet, also gibt es nur 60 verschiedene Längen. Für jede
+# Länge sagt eine Tabelle "Ziel liegt so weit von Halt", und eine Matrizenmultiplikation zählt
+# für alle Starts und Ziele zugleich, ob es einen passenden Halt gibt.
+
+
+def egress_rings(net: Network) -> list[tuple[int, sparse.csr_matrix]]:
+    """Je Fußweg-Länge in Sekunden: die Tabelle [Ziel, Halt] der Paare mit genau dieser Länge."""
+    seconds = np.rint(net.links["minutes"] * 60).astype(int)
+    shape = (len(net.cells), len(net.stops))
+    return [(int(length), sparse.csr_matrix(
+        (np.ones(len(part), np.float32), (part["origin"], part["stop"])), shape=shape))
+        for length, part in net.links.groupby(seconds)]
+
+
+def walkable(net: Network, budget_min: float = config.TRAVEL_BUDGET_MIN) -> sparse.csr_matrix:
+    """Tabelle [Ziel, Start]: Paare, die man ganz zu Fuß im Zeitbudget schafft (auch Start = Ziel)."""
+    tree = cKDTree(net.cells[["x", "y"]].to_numpy())
+    pairs = tree.sparse_distance_matrix(tree, walk.metres(budget_min), output_type="coo_matrix")
+    return sparse.csr_matrix((np.ones(pairs.nnz, bool), (pairs.row, pairs.col)), shape=pairs.shape)
+
+
+def reached_by_ride(net: Network, table: router.Timetable, rings: list, start: int,
+                    budget_min: float = config.TRAVEL_BUDGET_MIN) -> np.ndarray:
+    """Tabelle [Ziel, Start] (wahr/falsch): mit Bus und Bahn im Budget erreichbar bei Start um
+    `start`, für alle Zellen als Start und Ziel."""
+    n = len(net.cells)
+    end = start + int(budget_min * 60)
+    ready = router.start_table(len(net.stops), net.links, start, n)
+    arrival = router.scan(table.between(start, end), ready, net.paths,
+                          deadline=np.full(n, end, np.int32))
+    left = end - arrival  # Sekunden, die am Halt noch übrig sind (negativ: nie angekommen)
+    hits = np.zeros((n, n), np.float32)
+    for seconds, near in rings:
+        enough = left >= seconds
+        if enough.any():
+            hits += near @ enough.astype(np.float32)
+    return hits > 0
+
+
+def usually_reached(feed: Path, net: Network, window: str) -> np.ndarray:
+    """Tabelle [Ziel, Start]: bei mehr als der Hälfte der Startzeiten erreichbar (das ist
+    dasselbe wie "Median der Reisezeit höchstens 30 Minuten" in usual_minutes)."""
+    table, rings, starts = window_timetable(feed, net, window), egress_rings(net), start_times(window)
+    count = np.zeros((len(net.cells), len(net.cells)), np.uint8)
+    for start in starts:
+        count += reached_by_ride(net, table, rings, start)
+    reached = count > len(starts) // 2
+    rows, columns = walkable(net).nonzero()
+    reached[rows, columns] = True
+    return reached
+
+
+def reachable_residents(feed: Path, net: Network) -> pd.DataFrame:
+    """Je Zelle und Zeitfenster: Wie viele Leipziger wohnen in 30 Minuten Reichweite?
+    Eine Spalte je Zeitfenster, Zeilen wie net.cells."""
+    residents = net.cells["residents"].to_numpy(np.float64)
+    return pd.DataFrame({window: residents @ usually_reached(feed, net, window)
+                         for window in config.TIME_WINDOWS}, index=net.cells.index).round().astype(int)
+
+
 def nearest_cell(net: Network, stop_name: str) -> int:
     """Die bewohnte Zelle, die einem Halt mit diesem Namen am nächsten liegt."""
     stop = net.stops[net.stops["stop_name"] == stop_name].iloc[0]
     return int(np.hypot(net.cells["x"] - stop["x"], net.cells["y"] - stop["y"]).argmin())
+
+
+def cell_results(feed: Path, net: Network) -> pd.DataFrame:
+    """reachable_residents(), aber nur einmal je Fahrplanstand gerechnet (dauert einige Minuten)
+    und danach aus data/processed gelesen."""
+    path = config.PROCESSED_DIR / f"reichweite_{feed.parent.name}.parquet"
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        reachable_residents(feed, net).to_parquet(path, compression="zstd")
+    return pd.read_parquet(path)
+
+
+def by_district(cells: pd.DataFrame, reached: pd.DataFrame) -> pd.DataFrame:
+    """Je Ortsteil eine Zeile: Wie viele Leipziger erreicht ein Einwohner im Schnitt in
+    30 Minuten? Gewichtet mit den Einwohnern der Zellen, deutsch beschriftet, mit Rang."""
+    windows = list(reached.columns)
+    weighted = reached.mul(cells["residents"], axis=0)
+    groups = [cells["district_code"], cells["district"]]
+    table = weighted.groupby(groups).sum().div(cells.groupby(groups)["residents"].sum(), axis=0)
+    table = table.round().astype(int).reset_index()
+    table.insert(2, "einwohner", cells.groupby(groups)["residents"].sum().to_numpy())
+    table = table.rename(columns={"district_code": "ortsteil_nr", "district": "ortsteil",
+                                  **{w: f"erreichbar_{w.lower()}" for w in windows}})
+    day, night = (table[f"erreichbar_{w}"] for w in ("tagsüber", "nachts"))
+    table["nachts_in_prozent_vom_tag"] = (100 * night / day).round(1)
+    table["rang_tagsüber"] = day.rank(ascending=False, method="min").astype(int)
+    table["rang_nachts"] = night.rank(ascending=False, method="min").astype(int)
+    return table.sort_values("rang_tagsüber").reset_index(drop=True)
 
 
 def main() -> None:
@@ -93,14 +191,25 @@ def main() -> None:
 
     feed = gtfs.latest_feed()
     net = network(feed)
+    districts = places.districts()
+
+    reached = cell_results(feed, net)
+    table = by_district(net.cells, reached)
+    config.TABLES_DIR.mkdir(parents=True, exist_ok=True)
+    table.to_csv(config.TABLES_DIR / "reichweite.csv", index=False)
+    print(plots.reach_maps(net.cells, districts, reached))
+    print(plots.reach_ranking(table))
+    city = reached.mul(net.cells["residents"], axis=0).sum() / net.cells["residents"].sum()
+    print("Stadtweit im Schnitt erreichbar:", city.round().astype(int).to_dict())
+
     stop_name, label = config.EXAMPLE_START
     origin = nearest_cell(net, stop_name)
     minutes = {window: usual_minutes(feed, net, np.array([origin]), window)[0]
                for window in config.TIME_WINDOWS}
-    print(plots.reach_example(net.cells, places.districts(), origin, label, minutes))
+    print(plots.reach_example(net.cells, districts, origin, label, minutes))
     for window, values in minutes.items():
-        reached = net.cells.loc[np.isfinite(values), "residents"].sum()
-        print(f"{window}: {reached:,} Einwohner in {config.TRAVEL_BUDGET_MIN} Minuten".replace(",", "."))
+        count = net.cells.loc[np.isfinite(values), "residents"].sum()
+        print(f"{label}, {window}: {plots.de(count)} Einwohner")
 
 
 if __name__ == "__main__":
