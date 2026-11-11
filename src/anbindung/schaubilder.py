@@ -3,7 +3,7 @@
 - zeitkarte: Leipzig, verzerrt nach Reisezeit ab Hauptbahnhof (Rad, Tag, Nacht)
 - netz: was um 14 Uhr fährt und was um 2 Uhr
 - rennen: Nachtbus gegen Rad gegen Füße auf vier Heimwegen
-- herzschlag: Reichweite je Ortsteil und Stunde
+- puls: die Reichweite jedes Ortsteils über den Tag, als Pulslinien
 - rangwechsel: Platz der Ortsteile am Tag und in der Nacht
 
 Tag steht auf hellen Karten, Nacht auf dunklen. Die Farben bleiben dabei dieselben Farbtöne,
@@ -56,6 +56,20 @@ def _card(fig, rect: tuple[float, float, float, float], theme: dict, pad: float 
     return ax
 
 
+def _title(fig, kicker: str, title: str, subtitle: str, x: float = 0.03, top: float = 0.975,
+           width: int = 80) -> float:
+    """Der Kopf eines Schaubilds: kleine Dachzeile (was ist das?), Überschrift (was kommt
+    heraus?), Erklärzeile (wie liest man es?). Zurück kommt der untere Rand des Kopfes."""
+    line = 1 / 72 / fig.get_size_inches()[1]  # ein Punkt Schrifthöhe als Anteil der Abbildung
+    head, body = textwrap.fill(title, width), textwrap.fill(subtitle, int(width * 1.5))
+    fig.text(x, top, kicker.upper(), fontsize=8.5, fontweight=600, color=BLUE, va="top")
+    y = top - 19 * line
+    fig.text(x, y, head, fontsize=17, fontweight="bold", va="top", linespacing=1.15)
+    y -= (17 * 1.34 * (head.count("\n") + 1) + 6) * line
+    fig.text(x, y, body, fontsize=10, color=SECONDARY, va="top", linespacing=1.45)
+    return y - 10 * 1.45 * (body.count("\n") + 1) * line
+
+
 def _halo(theme: dict) -> list:
     return [plots.patheffects.withStroke(linewidth=2.4, foreground=theme["card"])]
 
@@ -105,19 +119,18 @@ def time_map(data: pd.DataFrame) -> Path:
     within = {c: 100 * data.loc[data[c] <= 30, "residents"].sum() / data["residents"].sum()
               for c in mean}
     fig = plt.figure(figsize=(13, 6.9))
-    plots._heading(
-        fig,
-        f"Vom Hauptbahnhof nach Hause: am Tag im Schnitt {de(mean['day'])} Minuten, nachts "
-        f"{de(mean['night'])}",
-        "Jede bewohnte 100-m-Zelle bleibt in ihrer Himmelsrichtung, liegt aber so weit vom "
-        "Hauptbahnhof entfernt, wie die Reise von Tür zu Tür dauert. Mit dem Rad behält die Stadt "
-        "ihre Form; Bus und Bahn verzerren sie.",
-        0.03, 0.97, 80)
+    below = _title(fig, "Zeitkarte · vom Hauptbahnhof nach Hause",
+           f"Nachts rückt Leipzig auseinander: {de(mean['night'])} statt {de(mean['day'])} Minuten "
+           "bis nach Hause",
+           "So liest man das Bild: Jeder Punkt ist ein bewohnter Ort. Er bleibt in seiner "
+           "Himmelsrichtung, liegt aber so weit von der Mitte entfernt, wie die Reise vom "
+           "Hauptbahnhof bis zur Haustür dauert. Die Minuten oben sind der Durchschnitt über alle "
+           "Leipziger.")
     panels = [("bike", "Mit dem Rad", "15 km/h, zum Vergleich", DAY),
               ("day", "Bus und Bahn am Tag", "Dienstag, 7 bis 9 Uhr", DAY),
               ("night", "Bus und Bahn in der Nacht", "Nacht auf Sonntag, 0 bis 4 Uhr", NIGHT)]
     for k, (column, title, when, theme) in enumerate(panels):
-        ax = _card(fig, (0.03 + k * 0.318, 0.10, 0.305, 0.685), theme)
+        ax = _card(fig, (0.03 + k * 0.318, 0.10, 0.305, below - 0.118), theme)
         limit = TIME_MAP_MAX + 9
         ax.set_xlim(-limit, limit)
         ax.set_ylim(-limit, limit + 30)
@@ -132,6 +145,8 @@ def time_map(data: pd.DataFrame) -> Path:
         lower = -1.0
         for upper, colour, _ in DISTANCE_CLASSES:
             part = (data["km"] > lower) & (data["km"] <= upper)
+            if theme is NIGHT:  # ein weicher Schein um jeden Punkt
+                ax.scatter(x[part], y[part], s=14, color=colour, alpha=0.07, linewidths=0, zorder=2)
             ax.scatter(x[part], y[part], s=1.7, color=colour, linewidths=0, zorder=2)
             lower = upper
         for name in LANDMARKS:
@@ -198,19 +213,17 @@ def network_day_night(segments: dict[str, pd.DataFrame], districts: gpd.GeoDataF
     plots.use_style()
     day, night = segments["Tag"], segments["Nacht"]
     fig = plt.figure(figsize=(13, 8.2))
-    plots._heading(
-        fig,
-        f"Samstag um 14 Uhr sind {de(day.attrs['trips'])} Fahrten unterwegs, in der Nacht um 2 Uhr "
-        f"{de(night.attrs['trips'])}",
-        "Jede Strecke zwischen zwei Haltestellen ist so dick gezeichnet, wie oft dort in einer "
-        "Stunde gefahren wird (Bus, Straßenbahn, S-Bahn und Zug, beide Richtungen zusammen). "
-        "Beide Karten haben denselben Maßstab für die Strichstärke.",
-        0.03, 0.97, 80)
+    below = _title(fig, "Das Netz · Tag gegen Nacht",
+           f"Um 2 Uhr nachts fährt nur jede {de(day.attrs['trips'] / night.attrs['trips'])}. Fahrt: "
+           f"{de(night.attrs['trips'])} statt {de(day.attrs['trips'])} in der Stunde",
+           "So liest man das Bild: Jede Linie ist eine Strecke zwischen zwei Haltestellen. Je "
+           "dicker sie ist, desto öfter fährt dort in einer Stunde ein Bus oder eine Bahn (beide "
+           "Richtungen zusammen). Beide Karten haben denselben Maßstab.")
     outline = districts.dissolve()
     minx, miny, maxx, maxy = outline.total_bounds
     panels = [(day, "Samstag, 14 bis 15 Uhr", DAY), (night, "Nacht auf Sonntag, 2 bis 3 Uhr", NIGHT)]
     for k, (table, title, theme) in enumerate(panels):
-        ax = _card(fig, (0.03 + k * 0.477, 0.085, 0.463, 0.72), theme)
+        ax = _card(fig, (0.03 + k * 0.477, 0.085, 0.463, below - 0.10), theme)
         outline.plot(ax=ax, color=theme["city"], edgecolor=theme["grid"], lw=0.8, zorder=1)
         lines = table[["x0", "y0", "x1", "y1"]].to_numpy().reshape(-1, 2, 2)
         widths = line_width(table["trips"]).to_numpy()
@@ -259,19 +272,17 @@ def night_race(relations: pd.DataFrame) -> Path:
     routes = race_routes(relations)
     theme = NIGHT
     lanes = [column for column, _, _ in RACE_LANES]
-    bike_wins = int((routes[lanes].idxmin(axis=1) == "rad_min").sum())
-    first = routes.iloc[0]
-    fig = plt.figure(figsize=(9.6, 9.2))
-    fig.text(0.04, 0.975, textwrap.fill(
-        f"Nachts gewinnt das Rad {bike_wins} von {len(routes)} Rennen: {plots.short(first['ausgehviertel'])} "
-        f"nach {first['ortsteil']} in {de(first['rad_min'])} statt {de(first['nacht_spontan_min'])} Minuten", 56),
-        fontsize=16, fontweight="bold", va="top", linespacing=1.15)
-    fig.text(0.04, 0.895, textwrap.fill(
-        "Heimweg von Tür zu Tür in den Nächten auf Samstag und Sonntag, 0 bis 4 Uhr, je "
-        "Ausgehviertel die Verbindung mit dem größten Nachholbedarf. Spontan: Man geht los, wann "
-        "man will. Nach Fahrplan: Man geht passend zur Abfahrt, das Warten im Lokal zählt nicht.", 104),
-        fontsize=10, color=SECONDARY, va="top", linespacing=1.4)
-    ax = _card(fig, (0.04, 0.045, 0.92, 0.765), theme, pad=0.03)
+    fig = plt.figure(figsize=(9.6, 9.4))
+    winner = "Das Rad" if (routes[lanes].idxmin(axis=1) == "rad_min").all() else "Meist das Rad"
+    below = _title(fig, "Rennen · Heimweg aus den Ausgehvierteln",
+           f"{winner} schlägt nachts den Nachtbus: {de(routes['rad_min'].mean())} statt "
+           f"{de(routes['nacht_spontan_min'].mean())} Minuten",
+           "So liest man das Bild: Vier Heimwege in der Nacht am Wochenende (0 bis 4 Uhr), jeder "
+           "mit vier Arten, nach Hause zu kommen. Je kürzer der Strich, desto schneller. Spontan: "
+           "Man geht los, wann man will. Nach Fahrplan: Man geht passend zur Abfahrt. Die Minuten "
+           "oben sind der Durchschnitt der vier Wege.",
+           x=0.04, width=62)
+    ax = _card(fig, (0.04, 0.045, 0.92, below - 0.06), theme, pad=0.03)
     gap = len(RACE_LANES) + 1.9
     for k, route in enumerate(routes.itertuples()):
         top = -k * gap
@@ -297,53 +308,73 @@ def night_race(relations: pd.DataFrame) -> Path:
     return plots.save(fig, "rennen_nachts")
 
 
-# --- 4. Herzschlag ------------------------------------------------------------------------------
+# --- 4. Puls ------------------------------------------------------------------------------------
 
 
-def heartbeat(per_district: pd.DataFrame) -> Path:
-    """Je Ortsteil und Stunde die spontane Reichweite, in den Klassen der Reichweiten-Karten."""
-    plots.use_style()
-    days = list(config.PROFILE_DAYS)
+def pulse_table(per_district: pd.DataFrame) -> pd.DataFrame:
+    """Je Ortsteil eine Zeile, je Tag und Stunde eine Spalte: spontane Reichweite. Sortiert nach
+    dem Mittagswert des ersten Tages, der am besten angebundene Ortsteil zuerst."""
     wide = per_district.pivot_table(index="ortsteil", columns=["tag", "stunde"], values="spontan")
-    order = wide[days[0]].loc[:, 9:15].mean(axis=1).sort_values(ascending=False).index
-    wide = wide.loc[order]
-    edges = [0] + [upper for upper, _, _ in plots.REACH_CLASSES[:-1]] + [np.inf]
-    colours = plots.colors.ListedColormap([colour for _, colour, _ in plots.REACH_CLASSES])
-    norm = plots.colors.BoundaryNorm(edges, colours.N)
-    low_hours = (wide < plots.REACH_CLASSES[0][0]).to_numpy().mean() * 100
+    first = list(config.PROFILE_DAYS)[0]
+    return wide.loc[wide[first].loc[:, 9:15].mean(axis=1).sort_values(ascending=False).index]
 
-    hourly = wide[days[0]].mean()
-    share = 100 * hourly.min() / hourly.max()
-    fig = plt.figure(figsize=(13, 12.6))
-    fig.text(0.03, 0.985, f"Der Herzschlag der Stadt: Um {int(hourly.idxmin())} Uhr nachts bleiben "
-             f"{de(share)} % der Reichweite vom Tag", fontsize=16, fontweight="bold", va="top")
-    fig.text(0.03, 0.955, textwrap.fill(
-        "Jede Zeile ist ein Ortsteil, jede Spalte eine Stunde. Die Farbe zeigt, wie viele Leipziger "
-        "man von dort in 30 Minuten erreicht, wenn man spontan losgeht. Sortiert nach dem Wert am "
-        f"{days[0]}mittag. In {de(low_hours)} % aller Stunden liegt ein Ortsteil unter 10.000; die "
-        f"Prozentzahl oben ist das Mittel der Ortsteile am {days[0]}.", 150),
-        fontsize=10, color=SECONDARY, va="top", linespacing=1.4)
-    width = 0.238
+
+def quiet_hours(per_district: pd.DataFrame, day: str, margin: float = 1.1) -> list[int]:
+    """Die Stunden eines Tages, in denen man mit Bus und Bahn im Mittel der Ortsteile höchstens
+    10 % mehr Menschen erreicht als ganz zu Fuß."""
+    part = per_district[per_district["tag"] == day].groupby("stunde")[["spontan", "zu_fuss"]].mean()
+    return part.index[part["spontan"] <= margin * part["zu_fuss"]].tolist()
+
+
+def pulse(per_district: pd.DataFrame) -> Path:
+    """Eine Pulslinie je Ortsteil: die Reichweite über die 24 Stunden von drei Tagen."""
+    plots.use_style()
+    theme, days = NIGHT, list(config.PROFILE_DAYS)
+    wide = pulse_table(per_district)
+    quiet = quiet_hours(per_district, days[0])
+    peak = wide.to_numpy().max()
+    flat = int((wide.max(axis=1) < 0.05 * peak).sum())
+    fig = plt.figure(figsize=(13, 12.4))
+    when = (f"zwischen {quiet[0]} und {quiet[-1] + 1} Uhr schlägt er kaum noch" if quiet
+            else "nachts wird er flach")
+    below = _title(fig, "Puls der Stadt · jede Stunde, jeder Ortsteil",
+           f"Tagsüber hat Leipzig Puls, {when}",
+           "So liest man das Bild: Jede Linie ist ein Ortsteil, von links nach rechts läuft der "
+           "Tag. Je höher die Linie, desto mehr Leipziger erreicht man von dort in 30 Minuten, wenn "
+           f"man spontan losgeht. Oben das Zentrum, unten der Stadtrand: Bei {flat} Ortsteilen "
+           "bleibt die Linie den ganzen Tag flach.")
+    ax = _card(fig, (0.03, 0.04, 0.94, below - 0.052), theme, pad=0.012)
+    height, gap = 6.0, 3.0  # höchster Ausschlag in Zeilenabständen, Lücke zwischen den Tagen
+    hours = np.arange(24) + 0.5
+    label_y = np.inf
+    for row, (name, values) in enumerate(wide.iterrows()):
+        base = -row
+        for k, day in enumerate(days):
+            x = k * (24 + gap) + hours
+            y = base + height * values[day].to_numpy() / peak
+            ax.fill_between(x, base, y, color=theme["card"], zorder=2 * row + 1, linewidth=0)
+            ax.plot(x, y, color=theme["ink"], lw=0.9, zorder=2 * row + 2, solid_joinstyle="round")
+        # der Name steht dort, wo die Linie beginnt, mit Mindestabstand zum Namen darüber
+        label_y = min(base + height * values[days[0]].iloc[0] / peak, label_y - 0.86)
+        ax.text(-0.3, label_y, name, ha="right", va="center", fontsize=7, color=theme["secondary"])
+    bottom = -len(wide) - 0.6
     for k, day in enumerate(days):
-        ax = fig.add_axes((0.2 + k * (width + 0.012), 0.065, width, 0.815))
-        ax.pcolormesh(np.arange(25), np.arange(len(wide) + 1), wide[day].to_numpy(), cmap=colours,
-                      norm=norm, edgecolors=SURFACE, linewidth=0.6)
-        ax.invert_yaxis()
-        ax.set_title(day, loc="left", fontsize=10.5, fontweight="bold", pad=6)
-        ax.set_xticks(np.arange(0, 24, 3) + 0.5, [f"{h}" for h in range(0, 24, 3)], fontsize=8)
-        ax.set_xlabel("Uhr", fontsize=8, color=SECONDARY, loc="right", labelpad=1)
-        ax.set_yticks(np.arange(len(wide)) + 0.5, wide.index if k == 0 else [], fontsize=7.8)
-        ax.tick_params(length=0, labelcolor=SECONDARY)
-        ax.tick_params(axis="y", labelcolor=INK)
-        for side in ax.spines.values():
-            side.set_visible(False)
-    handles = [Line2D([], [], marker="s", ls="", color=colour, markersize=8, label=text)
-               for _, colour, text in plots.REACH_CLASSES]
-    fig.legend(handles=handles, title="Erreichbare Einwohner in 30 Minuten", alignment="left",
-               title_fontsize=9, fontsize=9, ncol=6, loc="lower left", bbox_to_anchor=(0.03, 0.012),
-               handletextpad=0.3, columnspacing=1.6)
-    fig.text(0.03, 0.004, plots.CREDIT, fontsize=7, color=MUTED)
-    return plots.save(fig, "herzschlag")
+        left = k * (24 + gap)
+        ax.text(left, height + 1.8, day, fontsize=11, fontweight="bold", color=theme["ink"])
+        for hour in range(0, 24, 6):
+            ax.text(left + hour, bottom - 0.9, f"{hour} Uhr", ha="center", va="top", fontsize=8,
+                    color=theme["muted"])
+            ax.plot([left + hour] * 2, [bottom, bottom - 0.5], color=theme["grid"], lw=0.8)
+    # Maßstab: so hoch ist der größte Ausschlag
+    right = len(days) * (24 + gap) - gap + 0.9
+    ax.plot([right, right], [0, height], color=theme["muted"], lw=1)
+    ax.text(right + 0.5, height, f"{de(round(peak, -3))}\nerreichbare\nEinwohner", fontsize=7.5,
+            color=theme["secondary"], va="top", linespacing=1.3)
+    ax.text(right + 0.5, 0, "0", fontsize=7.5, color=theme["secondary"], va="center")
+    ax.set_xlim(-13.5, right + 7)
+    ax.set_ylim(bottom - 2.6, height + 3.4)
+    fig.text(0.03, 0.012, plots.CREDIT, fontsize=7, color=MUTED)
+    return plots.save(fig, "puls_der_stadt")
 
 
 # --- 5. Rangwechsel -----------------------------------------------------------------------------
@@ -363,43 +394,56 @@ def rank_change(per_district: pd.DataFrame) -> pd.DataFrame:
     return table.sort_values("rang_tag").reset_index()
 
 
+def _bend(start: float, end: float) -> tuple[np.ndarray, np.ndarray]:
+    """Eine weiche S-Kurve von (0, start) nach (1, end) statt einer geraden Linie."""
+    t = np.linspace(0, 1, 40)
+    return t, start + (end - start) * (3 * t**2 - 2 * t**3)
+
+
 def rank_slopes(table: pd.DataFrame, highlight: int = 5) -> Path:
     plots.use_style()
     losers = table.nsmallest(highlight, "wechsel")
     winners = table.nlargest(highlight, "wechsel")
     worst, best = losers.iloc[0], winners.iloc[0]
-    fig = plt.figure(figsize=(9.6, 11.6))
-    fig.text(0.04, 0.982, textwrap.fill(
-        f"{worst['ortsteil']} fällt nachts um {abs(int(worst['wechsel']))} Plätze, "
-        f"{best['ortsteil']} steigt um {int(best['wechsel'])}", 58),
-        fontsize=16, fontweight="bold", va="top", linespacing=1.15)
-    fig.text(0.04, 0.925, textwrap.fill(
-        "Platz der 63 Ortsteile nach erreichbaren Einwohnern in 30 Minuten, wenn man sich nach dem "
-        "Fahrplan richtet: links Samstag 12 bis 16 Uhr, rechts die Nacht auf Sonntag, 0 bis 4 Uhr. "
-        f"Hervorgehoben sind die je {highlight} größten Auf- und Absteiger.", 104),
-        fontsize=10, color=SECONDARY, va="top", linespacing=1.4)
-    ax = fig.add_axes((0.30, 0.045, 0.40, 0.785))
+    fig = plt.figure(figsize=(9.6, 11.8))
+    bottom = _title(
+        fig, "Rangliste · Tag gegen Nacht",
+        f"Die Nacht sortiert die Stadt neu: {worst['ortsteil']} verliert "
+        f"{abs(int(worst['wechsel']))} Plätze, {best['ortsteil']} gewinnt {int(best['wechsel'])}",
+        "So liest man das Bild: Links der Platz eines Ortsteils am Samstagnachmittag, rechts in "
+        "der Nacht auf Sonntag, jeweils nach erreichbaren Einwohnern in 30 Minuten (wenn man sich "
+        f"nach dem Fahrplan richtet). Farbig: die je {highlight} größten Auf- und Absteiger.",
+        x=0.04, width=62)
+    fig.legend(handles=[Line2D([], [], color=AQUA, lw=2.2, label="nachts weiter vorn"),
+                        Line2D([], [], color=ORANGE, lw=2.2, label="nachts weiter hinten"),
+                        Line2D([], [], color="#d9d7cf", lw=1.4, label="alle anderen Ortsteile")],
+               loc="upper left", bbox_to_anchor=(0.03, bottom - 0.004), ncol=3, fontsize=9)
+    ax = fig.add_axes((0.30, 0.045, 0.40, bottom - 0.105))
     for row in table.itertuples():
-        ax.plot([0, 1], [row.rang_tag, row.rang_nacht], color="#d9d7cf", lw=0.9, zorder=1)
+        ax.plot(*_bend(row.rang_tag, row.rang_nacht), color="#dedcd3", lw=0.9, zorder=1)
     for group, colour in ((losers, ORANGE), (winners, AQUA)):
         for row in group.itertuples():
-            ax.plot([0, 1], [row.rang_tag, row.rang_nacht], color=colour, lw=2, zorder=3,
-                    marker="o", markersize=6, markeredgecolor=SURFACE, markeredgewidth=1)
-            ax.text(-0.04, row.rang_tag, f"{row.ortsteil}  {row.rang_tag}", ha="right", va="center",
+            ax.plot(*_bend(row.rang_tag, row.rang_nacht), color=colour, lw=2.4, zorder=3,
+                    solid_capstyle="round")
+            ax.scatter([0, 1], [row.rang_tag, row.rang_nacht], s=42, color=colour,
+                       edgecolors=SURFACE, linewidths=1.2, zorder=4)
+            ax.text(-0.045, row.rang_tag, f"{row.ortsteil}  {row.rang_tag}", ha="right", va="center",
                     fontsize=8.5, color=INK)
-            ax.text(1.04, row.rang_nacht, f"{row.rang_nacht}  {row.ortsteil}", ha="left", va="center",
+            ax.text(1.045, row.rang_nacht, f"{row.rang_nacht}  {row.ortsteil}", ha="left", va="center",
                     fontsize=8.5, color=INK)
+    shown = set(losers["ortsteil"]) | set(winners["ortsteil"])
+    for column, x, side in (("rang_tag", -0.045, "right"), ("rang_nacht", 1.045, "left")):
+        ends = table.sort_values(column).iloc[[0, -1]]  # Platz 1 und der letzte Platz zur Orientierung
+        for row in ends.itertuples():
+            if row.ortsteil not in shown:
+                rank = getattr(row, column)
+                label = f"{row.ortsteil}  {rank}" if side == "right" else f"{rank}  {row.ortsteil}"
+                ax.text(x, rank, label, ha=side, va="center", fontsize=8.5, color=MUTED)
     for x, label in ((0, "Samstagnachmittag"), (1, "Nacht auf Sonntag")):
-        ax.text(x, -1.2, label, ha="center", fontsize=10, fontweight="bold")
-        ax.text(x, 0.1, "Platz 1", ha="center", fontsize=8, color=MUTED)
-        ax.text(x, len(table) + 1.6, f"Platz {len(table)}", ha="center", fontsize=8, color=MUTED)
+        ax.text(x, -1.6, label, ha="center", fontsize=10.5, fontweight="bold")
     ax.set_xlim(-0.02, 1.02)
-    ax.set_ylim(len(table) + 2.2, -2)
+    ax.set_ylim(len(table) + 1, -2.6)
     ax.set_axis_off()
-    fig.legend(handles=[Line2D([], [], color=AQUA, lw=2, marker="o", label="nachts weiter vorn"),
-                        Line2D([], [], color=ORANGE, lw=2, marker="o", label="nachts weiter hinten"),
-                        Line2D([], [], color="#d9d7cf", lw=1.2, label="alle anderen Ortsteile")],
-               loc="upper left", bbox_to_anchor=(0.03, 0.868), ncol=3, fontsize=9)
     fig.text(0.04, 0.012, plots.CREDIT, fontsize=7, color=MUTED)
     return plots.save(fig, "rangwechsel")
 
@@ -415,7 +459,7 @@ def main() -> None:
                              "Nacht": network_segments(feed, night_day, "02:00", "03:00")}, districts))
     print(night_race(pd.read_csv(tables / "heimweg_verbindungen.csv")))
     per_district = pd.read_csv(tables / "tagesgang_ortsteile.csv")
-    print(heartbeat(per_district))
+    print(pulse(per_district))
     print(rank_slopes(rank_change(per_district)))
 
 

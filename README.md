@@ -40,6 +40,26 @@ because it addresses the city of Leipzig.
 | 5 | Prüfung von Hand: Stichproben gegen die Fahrplanauskunft | offen |
 | 6 | Bericht als PDF für Laien und interaktive Karte | offen |
 
+## Auf einen Blick: fünf Schaubilder
+
+Tag steht auf hellen Karten, Nacht auf dunklen. Erzeugt mit `python -m anbindung.schaubilder`.
+
+![Zeitkarte: Leipzig, verzerrt nach der Reisezeit vom Hauptbahnhof, mit dem Rad, mit Bus und Bahn am Tag und in der Nacht](results/figures/zeitkarte.png)
+
+**Zeitkarte.** Jeder bewohnte Ort bleibt in seiner Himmelsrichtung, liegt aber so weit vom
+Hauptbahnhof entfernt, wie die Reise bis zur Haustür dauert. Mit dem Rad behält die Stadt ihre
+Form, nachts rückt sie mit Bus und Bahn weit auseinander.
+
+![Das Liniennetz am Samstag um 14 Uhr und in der Nacht auf Sonntag um 2 Uhr, Strichstärke nach Fahrten je Stunde](results/figures/netz_tag_nacht.png)
+
+**Das Netz bei Tag und bei Nacht.** Jede Strecke ist so dick gezeichnet, wie oft dort in einer
+Stunde gefahren wird, in beiden Karten im selben Maßstab.
+
+![Vier Heimwege aus den Ausgehvierteln bei Nacht: Fahrrad, Nachtbus nach Fahrplan, Nachtbus spontan und zu Fuß im Vergleich](results/figures/rennen_nachts.png)
+
+**Rennen.** Vier Heimwege aus den Ausgehvierteln in der Nacht am Wochenende, jeder mit vier
+Arten, nach Hause zu kommen (mehr dazu im Abschnitt zu den Ausgehvierteln).
+
 ## Ergebnis: Wie weit kommt man in 30 Minuten?
 
 ![Drei Karten von Leipzig: Wie viele Einwohner erreicht man von jeder bewohnten Zelle in 30 Minuten, tagsüber, nachts und am Sonntag](results/figures/reichweite_karten.png)
@@ -246,6 +266,7 @@ python -m anbindung.access            # Weg zur Haltestelle
 python -m anbindung.reach             # Reichweite in 30 Minuten je Ortsteil (rund 5 Minuten)
 python -m anbindung.reach tagesgang   # Reichweite für jede Stunde (rund eine Stunde)
 python -m anbindung.heimweg           # Ausgehviertel und Heimweg bei Nacht
+python -m anbindung.schaubilder       # fünf Schaubilder für den Bericht
 pytest
 ```
 
@@ -269,7 +290,7 @@ Der Aufbau folgt [Cookiecutter Data Science](https://cookiecutter-data-science.d
 
 | Ordner | Inhalt |
 |---|---|
-| `src/anbindung/` | der Code als Python-Paket (`config.py` Einstellungen, `gtfs.py` Fahrplan, `places.py` Ortsteile und Einwohner, `walk.py` Fußwege, `access.py` Weg zur Haltestelle, `router.py` Reisezeit-Rechner, `reach.py` Reisezeit von Tür zu Tür und Reichweite, `nightlife.py` Ausgehviertel und junge Einwohner, `heimweg.py` Heimweg bei Nacht, `plots.py` Abbildungen) |
+| `src/anbindung/` | der Code als Python-Paket (`config.py` Einstellungen, `gtfs.py` Fahrplan, `places.py` Ortsteile und Einwohner, `walk.py` Fußwege, `access.py` Weg zur Haltestelle, `router.py` Reisezeit-Rechner, `reach.py` Reisezeit von Tür zu Tür und Reichweite, `nightlife.py` Ausgehviertel und junge Einwohner, `heimweg.py` Heimweg bei Nacht, `schaubilder.py` Schaubilder für den Bericht, `plots.py` Abbildungen) |
 | `tests/` | Tests, laufen ohne Daten und ohne Internet |
 | `notebooks/` | Jupyter-Notebooks, eins pro Schritt |
 | `data/` | Daten (nicht im Repo) |

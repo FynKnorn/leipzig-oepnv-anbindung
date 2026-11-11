@@ -374,8 +374,8 @@ def young_and_venues(cells: gpd.GeoDataFrame, districts: gpd.GeoDataFrame, young
     fig, ax = plt.subplots(figsize=(9.6, 10.6))
     fig.subplots_adjust(left=0.03, right=0.97, top=0.79, bottom=0.07)
     fig.text(0.04, 0.975, textwrap.fill(
-        f"{de(round(young.sum(), -3))} Leipziger sind 18 bis 29 Jahre alt, und {len(quarters)} "
-        f"Ausgehviertel bündeln {in_quarters} der {len(venues)} Lokale", 58),
+        f"Wo junge Leipziger wohnen und wo die Stadt ausgeht: {len(quarters)} Ausgehviertel mit "
+        f"{in_quarters} von {len(venues)} Lokalen", 58),
         fontsize=16, fontweight="bold", va="top", linespacing=1.15)
     fig.text(0.04, 0.905, textwrap.fill(
         "Blau: Einwohner von 18 bis 29 Jahren je 100-m-Zelle. Orange: Bars, Kneipen und Clubs. Ein "

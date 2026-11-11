@@ -46,3 +46,20 @@ def test_rank_change_compares_saturday_afternoon_with_the_night():
     table = schaubilder.rank_change(pd.DataFrame(rows)).set_index("ortsteil")
     assert table["rang_tag"].to_dict() == {"Zentrum": 1, "Nachtviertel": 2, "Rand": 3}
     assert table["wechsel"].to_dict() == {"Zentrum": -1, "Nachtviertel": 1, "Rand": 0}
+
+
+def profile(rows):
+    return pd.DataFrame(rows, columns=["ortsteil", "tag", "stunde", "spontan", "geplant", "zu_fuss"])
+
+
+def test_pulse_table_sorts_by_the_midday_value_of_the_first_day():
+    rows = [(name, "Dienstag", hour, value, value, 10)
+            for name, value in [("Rand", 20), ("Zentrum", 300)] for hour in (2, 12)]
+    assert schaubilder.pulse_table(profile(rows)).index.tolist() == ["Zentrum", "Rand"]
+
+
+def test_quiet_hours_are_those_where_transit_adds_little_to_walking():
+    rows = [("A", "Dienstag", 2, 104, 0, 100), ("B", "Dienstag", 2, 110, 0, 100),  # im Mittel +7 %
+            ("A", "Dienstag", 12, 300, 0, 100), ("B", "Dienstag", 12, 150, 0, 100),
+            ("A", "Samstag", 3, 100, 0, 100)]
+    assert schaubilder.quiet_hours(profile(rows), "Dienstag") == [2]
