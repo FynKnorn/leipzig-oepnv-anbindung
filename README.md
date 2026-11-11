@@ -8,9 +8,9 @@ MDV (LVB, S-Bahn, Regionalbus) wird für jeden der 63 Ortsteile berechnet, wie w
 ![Python 3.12](https://img.shields.io/badge/python-3.12-2a78d6)
 [![License: MIT](https://img.shields.io/badge/license-MIT-1baf7a)](LICENSE)
 
-> **Stand:** Schritt 4 von 6 (November 2026). Die 30-Minuten-Reichweite ist für alle
+> **Stand:** Schritt 5 von 6 (November 2026). Die 30-Minuten-Reichweite ist für alle
 > 63 Ortsteile gerechnet, dazu ein Tagesgang über jede Stunde und der Heimweg aus den acht Ausgehvierteln bei
-> Nacht. Offen sind die Prüfung gegen die Fahrplanauskunft und der Bericht. Unabhängiges
+> Nacht. Der Rechner ist an 15 Stichproben gegen die Fahrplanauskunft des MDV geprüft. Offen ist der Bericht. Unabhängiges
 > Studienprojekt, nicht im Auftrag der Stadt, der LVB oder des MDV.
 
 <details>
@@ -21,8 +21,8 @@ timetable of the regional transport association (MDV) this project computes how 
 within 30 minutes door to door. A resident reaches 139,527 fellow residents on a weekday
 morning, 114,039 on a Sunday and 49,896 on a weekday night, which is what walking alone
 gives; the best district reaches 183 times as many people as the worst. A second analysis
-asks whether you get home at night from the city's eight nightlife quarters. Still open: the
-check against the official journey planner and the report. The project is written in German
+asks whether you get home at night from the city's eight nightlife quarters. 15 sample trips match the
+official journey planner to the minute. Still open: the report. The project is written in German
 because it addresses the city of Leipzig.
 
 </details>
@@ -37,7 +37,7 @@ because it addresses the city of Leipzig.
 | 4 | Kennzahlen je Ortsteil für die drei Zeitfenster, Karten und Rangliste (`python -m anbindung.reach`) | fertig |
 | 4a | Tagesgang: dieselbe Kennzahl für jede Stunde von Dienstag, Samstag und Sonntag (`python -m anbindung.reach tagesgang`) | fertig |
 | 4b | Ausgehviertel: Heimweg bei Nacht, Nachholbedarf ohne Fahrgastzählung (`python -m anbindung.heimweg`) | fertig |
-| 5 | Prüfung von Hand: Stichproben gegen die Fahrplanauskunft | offen |
+| 5 | Prüfung von Hand: Stichproben gegen die Fahrplanauskunft (`python -m anbindung.abgleich`) | fertig |
 | 6 | Bericht als PDF für Laien und interaktive Karte | offen |
 
 ## Auf einen Blick: vier Schaubilder
@@ -274,7 +274,34 @@ So wird gerechnet:
 - **Geprüft:** Auf 25 zufälligen Fahrplänen liefert der Rechner dieselben Ankunftszeiten wie
   eine zweite, anders gebaute Rechnung (Dijkstra über Halte). Im echten Fahrplan stimmen
   Stichproben mit den Direktfahrten überein, zum Beispiel Connewitzer Kreuz ab 7:30,
-  Hauptbahnhof an 7:45 mit der Linie 10. Der Abgleich mit der Fahrplanauskunft folgt in Schritt 5.
+  Hauptbahnhof an 7:45 mit der Linie 10.
+
+## Prüfung gegen die Fahrplanauskunft
+
+Rechnet das Modell dieselben Verbindungen wie die offizielle Auskunft? 15 Stichproben wurden in
+der Fahrplanauskunft des MDV nachgeschlagen (mdv.de, betrieben von INSA, Datenstand 9.11.2026):
+sieben am Dienstagmorgen, drei am Sonntag, je zwei bis drei in der Nacht auf Dienstag und der
+Nacht auf Sonntag; Zentrum und Rand, quer durch die Stadt, S-Bahn, Regionalbahn, Ersatzbus und
+Nachtbus. Die Antworten stehen in [`references/abgleich.csv`](references/abgleich.csv), der
+Vergleich in `results/tables/abgleich.csv`.
+
+| Vergleich | genau gleich | 2 Minuten daneben | nicht vergleichbar |
+|---|---|---|---|
+| von Haltestelle zu Haltestelle | 13 | 0 | 2 |
+| mit Fußwegen zu Halten in der Nähe | 12 | 3 | 0 |
+
+- **Fahrplan und Rechner stimmen.** Wo die Auskunft eine Verbindung ohne Fußweg zeigt, kommt
+  das Modell auf die Minute genauso an, auch mit zwei Umstiegen, Ersatzbus und Nachtbus.
+- **Die Fußwege sind leicht optimistisch.** Darf man zu einer anderen Haltestelle laufen, ist
+  das Modell dreimal 1 bis 2 Minuten schneller als die Auskunft: Die Schätzung aus der
+  Luftlinie (mal 1,3, mit 4,8 km/h) ist etwas kürzer als die Fußwege der Auskunft. Bei einer
+  Grenze von 30 Minuten verschiebt das einzelne Ziele am Rand der Reichweite, nicht das Bild.
+- **Nachts entscheidet der Fußweg.** Vom Hauptbahnhof nach Grünau-Süd fährt in der Nacht auf
+  Dienstag von Halt zu Halt erst die Bahn um 4:05. Mit ein paar Minuten Fußweg vom Nachtbus
+  N17 ist man schon um 2:52 da. Die Tür-zu-Tür-Rechnung erlaubt solche Fußwege, die Auskunft
+  zeigt sie auch, und beide kommen auf dieselbe Zeit (2:51 und 2:52).
+- **Grenzen der Probe:** 15 Fahrten sind eine Stichprobe, keine Vollprüfung. Geprüft ist der
+  Soll-Fahrplan; Verspätungen und Ausfälle sieht weder das Modell noch dieser Abgleich.
 
 ## Die Daten in Zahlen
 
@@ -325,7 +352,7 @@ Der Aufbau folgt [Cookiecutter Data Science](https://cookiecutter-data-science.d
 
 | Ordner | Inhalt |
 |---|---|
-| `src/anbindung/` | der Code als Python-Paket (`config.py` Einstellungen, `gtfs.py` Fahrplan, `places.py` Ortsteile und Einwohner, `walk.py` Fußwege, `access.py` Weg zur Haltestelle, `router.py` Reisezeit-Rechner, `reach.py` Reisezeit von Tür zu Tür und Reichweite, `nightlife.py` Ausgehviertel und junge Einwohner, `heimweg.py` Heimweg bei Nacht, `schaubilder.py` Schaubilder für den Bericht, `plots.py` Abbildungen) |
+| `src/anbindung/` | der Code als Python-Paket (`config.py` Einstellungen, `gtfs.py` Fahrplan, `places.py` Ortsteile und Einwohner, `walk.py` Fußwege, `access.py` Weg zur Haltestelle, `router.py` Reisezeit-Rechner, `reach.py` Reisezeit von Tür zu Tür und Reichweite, `nightlife.py` Ausgehviertel und junge Einwohner, `heimweg.py` Heimweg bei Nacht, `abgleich.py` Prüfung gegen die Fahrplanauskunft, `schaubilder.py` Schaubilder für den Bericht, `plots.py` Abbildungen) |
 | `tests/` | Tests, laufen ohne Daten und ohne Internet |
 | `notebooks/` | Jupyter-Notebooks, eins pro Schritt |
 | `data/` | Daten (nicht im Repo) |
