@@ -117,18 +117,34 @@ VENUE_KINDS = {"bar": "Bar", "pub": "Kneipe", "nightclub": "Club"}  # OSM-Schlü
 QUARTER_LINK_M = 150
 QUARTER_MIN_VENUES = 8
 
-# Einwohner nach fünf Altersklassen je 100-m-Zelle, Zensus 2022. "Jung" heißt hier 18 bis 29.
+# Einwohner nach fünf Altersklassen je 100-m-Zelle, Zensus 2022
 AGE_SOURCE = {
     "url": "https://www.destatis.de/static/DE/zensus/gitterdaten/Alter_in_5_Altersklassen.zip",
     "file": "Alter_in_5_Altersklassen/Zensus2022_Alter_in_5_Altersklassen_100m-Gitter.csv",
     "license": "dl-de/by-2-0, Statistische Ämter des Bundes und der Länder, Zensus 2022",
 }
+AGE_GROUPS = {"a18bis29": "18 bis 29", "a30bis49": "30 bis 49", "a50bis64": "50 bis 64",
+              "a65undaelter": "65 und älter"}  # Spalte im Zensus -> Beschriftung
+
+# Das Ausgehpotenzial einer Zelle: ihre Einwohner, je Altersklasse gewichtet. Die Gewichte sind
+# eine ANNAHME (wer ist nachts wie oft unterwegs?), keine Messung: Eine frei zugängliche
+# Umfrage nach genau diesen Altersklassen gibt es nicht. Deshalb rechnet heimweg.robustness()
+# die Rangliste auch mit den anderen Varianten und zeigt, wie stark sie sich ändert.
+AGE_VARIANTS = {
+    "gewichtet": {"a18bis29": 1.0, "a30bis49": 0.5, "a50bis64": 0.2, "a65undaelter": 0.05},
+    "nur 18 bis 29": {"a18bis29": 1.0, "a30bis49": 0.0, "a50bis64": 0.0, "a65undaelter": 0.0},
+    "alle 18 bis 64 gleich": {"a18bis29": 1.0, "a30bis49": 1.0, "a50bis64": 1.0, "a65undaelter": 0.0},
+}
+AGE_WEIGHTS = AGE_VARIANTS["gewichtet"]
+
+# Ein Nachtlokal hat am Freitag oder Samstag bis mindestens LATE_UNTIL geöffnet
+LATE_UNTIL = "01:00"
 
 # --- Heimweg aus den Ausgehvierteln -------------------------------------------------------------
 
-# Verglichen wird die Nacht von Samstag auf Sonntag mit dem Samstagnachmittag davor.
+# Verglichen werden die Nächte auf Samstag und auf Sonntag mit dem Samstagnachmittag.
 # (Tag, erste Startzeit, letzte Startzeit; Starts alle START_STEP_MIN Minuten)
-HOME_NIGHT = (date(2026, 11, 29), "00:00", "04:00")
+HOME_NIGHTS = [(date(2026, 11, 28), "00:00", "04:00"), (date(2026, 11, 29), "00:00", "04:00")]
 HOME_DAY = (date(2026, 11, 28), "14:00", "16:00")
 HOME_BUDGET_MIN = 90  # längere Heimwege zählen als "nicht erreichbar" und gehen mit 90 ein
 # Zum Vergleich: Fahrrad mit 15 km/h auf dem Umweg wie zu Fuß, plus Zeit zum Auf- und Abschließen

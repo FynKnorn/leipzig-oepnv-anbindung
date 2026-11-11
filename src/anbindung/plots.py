@@ -380,7 +380,7 @@ def young_and_venues(cells: gpd.GeoDataFrame, districts: gpd.GeoDataFrame, young
     fig.text(0.04, 0.905, textwrap.fill(
         "Blau: Einwohner von 18 bis 29 Jahren je 100-m-Zelle. Orange: Bars, Kneipen und Clubs. Ein "
         f"Ausgehviertel ist eine Kette von mindestens {config.QUARTER_MIN_VENUES} Lokalen mit "
-        f"höchstens {config.QUARTER_LINK_M} m Abstand; in Klammern die Zahl der Lokale.", 104),
+        f"höchstens {config.QUARTER_LINK_M} m Abstand; in Klammern Lokale, davon nachts offen.", 104),
         fontsize=10, color=SECONDARY, va="top", linespacing=1.4)
     _tiles(fig, [(f"{de(100 * young.sum() / cells['residents'].sum())} %", "der Leipziger sind 18 bis 29"),
                  (de(len(venues)), "Bars, Kneipen und Clubs"),
@@ -398,7 +398,8 @@ def young_and_venues(cells: gpd.GeoDataFrame, districts: gpd.GeoDataFrame, young
         heights = np.linspace(group["y"].mean() - 1100 * (len(group) - 1),
                               group["y"].mean() + 1100 * (len(group) - 1), len(group))
         for quarter, height in zip(group.itertuples(), heights):
-            ax.annotate(f"{short(quarter.name)} ({quarter.venues})", (quarter.x, quarter.y),
+            ax.annotate(f"{short(quarter.name)} ({quarter.venues}, {de(quarter.night_venues)})",
+                        (quarter.x, quarter.y),
                         xytext=(middle + side * 7200, height), textcoords="data",
                         ha="left" if side > 0 else "right", va="center", fontsize=8.5,
                         fontweight="bold", path_effects=HALO, zorder=7,
@@ -415,19 +416,22 @@ def night_way_home(cells: gpd.GeoDataFrame, districts: gpd.GeoDataFrame, table: 
                    quarters: pd.DataFrame) -> Path:
     """Je Ausgehviertel eine kleine Karte: Wie viel länger dauert der Heimweg in der Nacht?"""
     use_style()
+    from anbindung import nightlife
+    table = table.assign(potential=nightlife.potential(table))
     extra = {}
     for quarter in quarters.itertuples():
         part = table[table["quarter"] == quarter.quarter]
-        extra[quarter.quarter] = float(np.average(part["night"] - part["day"], weights=part["young"]))
+        extra[quarter.quarter] = float(np.average(part["night"] - part["day"],
+                                                  weights=part["potential"]))
     fig, axes = plt.subplots(2, 4, figsize=(13, 9.4))
     fig.subplots_adjust(left=0.02, right=0.98, top=0.815, bottom=0.085, wspace=0.02, hspace=0.12)
     _heading(
         fig,
         f"Nachts dauert der Heimweg {de(min(extra.values()))} bis {de(max(extra.values()))} "
         "Minuten länger als am Tag",
-        "Heimweg von Tür zu Tür aus jedem Ausgehviertel: Nacht auf Sonntag (0 bis 4 Uhr, spontaner "
-        "Aufbruch) gegen Samstagnachmittag (14 bis 16 Uhr). Zahl im Titel: Durchschnitt für die "
-        "18- bis 29-Jährigen der Stadt.",
+        "Heimweg von Tür zu Tür aus jedem Ausgehviertel: Nächte auf Samstag und Sonntag (0 bis "
+        "4 Uhr, spontaner Aufbruch) gegen Samstagnachmittag (14 bis 16 Uhr). Zahl im Titel: "
+        "Durchschnitt über die Stadt, gewichtet mit dem Ausgehpotenzial.",
         0.03, 0.975, 80)
     for ax, quarter in zip(axes.flat, quarters.itertuples()):
         part = table[table["quarter"] == quarter.quarter]
@@ -455,10 +459,10 @@ def home_ranking(relations: pd.DataFrame, top: int = 15) -> Path:
         f"{de(first['nacht_spontan_min'])} statt {de(first['tag_min'])} Minuten", 60),
         fontsize=16, fontweight="bold", va="top", linespacing=1.15)
     fig.text(0.04, 0.895, textwrap.fill(
-        "Heimweg vom Ausgehviertel in den Ortsteil, Durchschnitt für die 18- bis 29-Jährigen dort. "
-        "Sortiert nach verlorenen Stunden: Aufschlag der Nacht mal junge Einwohner am Ziel mal "
-        "Lokale im Viertel. Gezählt wird niemand, das Maß zeigt, wo viele fahren könnten und "
-        "lange brauchen.", 108), fontsize=10, color=SECONDARY, va="top", linespacing=1.4)
+        "Heimweg vom Ausgehviertel in den Ortsteil. Sortiert nach verlorenen Stunden: Aufschlag "
+        "der Nacht mal Ausgehpotenzial am Ziel (Einwohner, nach Alter gewichtet) mal Nachtlokale "
+        "im Viertel. Gezählt wird niemand, das Maß zeigt, wo viele fahren könnten und lange "
+        "brauchen.", 108), fontsize=10, color=SECONDARY, va="top", linespacing=1.4)
     rows = np.arange(len(table))
     ax.hlines(rows, table["tag_min"], table["nacht_spontan_min"], color=GRID, lw=2.4, zorder=1)
     marks = [("rad_min", AQUA, "D", 22, "Fahrrad"), ("tag_min", BLUE, "o", 34, "Samstagnachmittag"),
@@ -466,9 +470,10 @@ def home_ranking(relations: pd.DataFrame, top: int = 15) -> Path:
              ("nacht_spontan_min", ORANGE, "o", 34, "nachts spontan"),
              ("zu_fuss_min", MUTED, "|", 90, "zu Fuß")]
     for column, colour, marker, size, label in marks:
+        style = {"linewidths": 1.6} if marker == "|" else {"edgecolors": SURFACE, "linewidths": 0.6}
         ax.scatter(table[column], rows, s=size, color=colour, marker=marker, zorder=3, label=label,
-                   edgecolors=SURFACE if marker != "|" else colour, linewidths=0.6 if marker != "|" else 1.6)
-    ax.set_yticks(rows, [f"{short(r.ausgehviertel)} → {r.ortsteil}\n{de(r.junge_einwohner)} junge Einwohner"
+                   **style)
+    ax.set_yticks(rows, [f"{short(r.ausgehviertel)} → {r.ortsteil}\nAusgehpotenzial {de(r.ausgehpotenzial)}"
                          for r in table.itertuples()], fontsize=8.5, linespacing=1.25)
     ax.set_xlim(0, 90)
     ax.set_ylim(-0.7, len(table) - 0.3)

@@ -1,9 +1,9 @@
-ausgehviertel,lokale,anteil_tag,anteil_nacht_spontan,anteil_nacht_geplant,anteil_rad,anteil_zu_fuss,mittel_tag_min,mittel_nacht_spontan_min,mittel_nacht_geplant_min,mittel_rad_min
-Gottschedstraße (Zentrum-West),20,68.5,24.7,76.1,79.1,12.6,27.5,38.5,26.1,22.4
-Karl-Liebknecht-Straße (Südvorstadt),18,49.3,17.6,47.3,73.9,14.9,31.3,45.5,31.5,23.5
-Eisenbahnstraße (Volkmarsdorf),15,35.6,22.0,33.1,67.7,21.2,33.5,47.6,34.9,25.0
-Reichsstraße (Zentrum),14,72.0,37.9,80.7,78.8,18.1,26.6,35.5,23.6,22.0
-Karl-Heine-Straße (Plagwitz),13,28.5,13.5,31.5,61.3,11.8,36.7,50.1,36.2,27.3
-Wolfgang-Heinze-Straße (Connewitz),9,32.6,9.0,18.5,58.9,8.6,34.8,57.7,41.4,28.3
-Georg-Schumann-Straße (Gohlis-Süd),9,49.9,14.6,30.3,70.4,12.2,30.8,49.7,34.3,26.3
-Georg-Schwarz-Straße (Altlindenau),8,27.3,11.9,33.6,58.6,10.1,35.3,51.9,36.4,28.2
+ausgehviertel,lokale,nachtlokale,anteil_tag,anteil_nacht_spontan,anteil_nacht_geplant,anteil_rad,anteil_zu_fuss,mittel_tag_min,mittel_nacht_spontan_min,mittel_nacht_geplant_min,mittel_rad_min
+Gottschedstraße (Zentrum-West),20,12.0,64.5,23.8,72.9,75.1,11.6,28.5,39.6,26.9,23.5
+Karl-Liebknecht-Straße (Südvorstadt),18,14.6,45.1,16.3,43.9,69.9,13.5,32.5,46.9,32.8,24.7
+Eisenbahnstraße (Volkmarsdorf),15,10.9,30.4,18.2,28.7,63.3,17.3,35.3,50.0,36.7,26.7
+Reichsstraße (Zentrum),14,12.3,67.3,32.6,76.8,74.7,15.5,28.0,37.0,24.9,23.4
+Karl-Heine-Straße (Plagwitz),13,9.7,30.2,14.4,32.9,60.2,12.7,37.1,50.6,36.7,27.6
+Wolfgang-Heinze-Straße (Connewitz),9,7.3,30.4,9.7,17.9,55.0,9.1,35.8,58.3,42.5,29.1
+Georg-Schumann-Straße (Gohlis-Süd),9,6.9,45.6,14.7,29.7,66.4,12.4,31.8,50.3,35.0,27.2
+Georg-Schwarz-Straße (Altlindenau),8,5.7,28.1,12.9,34.6,58.7,10.8,35.9,52.3,36.9,28.4

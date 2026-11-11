@@ -72,54 +72,83 @@ Alle Werte je Ortsteil stehen in [`results/tables/reichweite.csv`](results/table
 ![Karte von Leipzig: wo die 18- bis 29-Jährigen wohnen, wo Bars, Kneipen und Clubs liegen, und die acht Ausgehviertel](results/figures/junge_leute_und_lokale.png)
 
 Die 288 Bars, Kneipen und Clubs aus OpenStreetMap bilden acht Ausgehviertel, Ketten von
-mindestens 8 Lokalen mit höchstens 150 m Abstand. 106.000 Leipziger sind 18 bis 29 Jahre alt
-(Zensus 2022, 100-m-Raster). Für jedes Viertel wird der Heimweg von Tür zu Tür zu jeder
-bewohnten Zelle gerechnet: in der Nacht von Samstag auf Sonntag (0 bis 4 Uhr) und zum Vergleich
-am Samstagnachmittag (14 bis 16 Uhr).
+mindestens 8 Lokalen mit höchstens 150 m Abstand. Für jedes Viertel wird der Heimweg von Tür zu
+Tür zu jeder bewohnten Zelle gerechnet: in den Nächten auf Samstag und auf Sonntag (0 bis
+4 Uhr) und zum Vergleich am Samstagnachmittag (14 bis 16 Uhr).
 
-Anteil der 18- bis 29-Jährigen der Stadt, die in 30 Minuten zu Hause wären:
+Zwei Größen schätzen den Bedarf, ohne dass jemand Fahrgäste zählt:
 
-| Ausgehviertel | Lokale | Samstagnachmittag | nachts spontan | nachts nach Fahrplan | mit dem Rad |
-|---|---|---|---|---|---|
-| Gottschedstraße (Zentrum-West) | 20 | 68,5 % | 24,7 % | 76,1 % | 79,1 % |
-| Karl-Liebknecht-Straße (Südvorstadt) | 18 | 49,3 % | 17,6 % | 47,3 % | 73,9 % |
-| Eisenbahnstraße (Volkmarsdorf) | 15 | 35,6 % | 22,0 % | 33,1 % | 67,7 % |
-| Reichsstraße (Zentrum) | 14 | 72,0 % | 37,9 % | 80,7 % | 78,8 % |
-| Karl-Heine-Straße (Plagwitz) | 13 | 28,5 % | 13,5 % | 31,5 % | 61,3 % |
-| Wolfgang-Heinze-Straße (Connewitz) | 9 | 32,6 % | 9,0 % | 18,5 % | 58,9 % |
-| Georg-Schumann-Straße (Gohlis-Süd) | 9 | 49,9 % | 14,6 % | 30,3 % | 70,4 % |
-| Georg-Schwarz-Straße (Altlindenau) | 8 | 27,3 % | 11,9 % | 33,6 % | 58,6 % |
+- **Nachtlokale:** Lokale, die laut OpenStreetMap am Freitag oder Samstag bis mindestens 1 Uhr
+  offen haben. Von 166 Lokalen mit Öffnungszeiten sind das 109. Ohne Angabe zählen Clubs voll
+  und Bars und Kneipen mit dem Anteil der Nachtlokale unter den bekannten.
+- **Ausgehpotenzial:** die Einwohner am Ziel, nach Alter gewichtet (18 bis 29 voll, 30 bis 49
+  halb, 50 bis 64 mit 0,2, ab 65 mit 0,05; Zensus 2022 im 100-m-Raster). Die Gewichte sind eine
+  Annahme, keine Messung. Die Gegenprobe unten zeigt, wie wenig das Ergebnis an ihnen hängt.
+
+Anteil des Ausgehpotenzials der Stadt, der in 30 Minuten zu Hause wäre:
+
+| Ausgehviertel | Lokale | davon nachts offen | Samstagnachmittag | nachts spontan | nachts nach Fahrplan | mit dem Rad |
+|---|---|---|---|---|---|---|
+| Gottschedstraße (Zentrum-West) | 20 | 12,0 | 64,5 % | 23,8 % | 72,9 % | 75,1 % |
+| Karl-Liebknecht-Straße (Südvorstadt) | 18 | 14,6 | 45,1 % | 16,3 % | 43,9 % | 69,9 % |
+| Eisenbahnstraße (Volkmarsdorf) | 15 | 10,9 | 30,4 % | 18,2 % | 28,7 % | 63,3 % |
+| Reichsstraße (Zentrum) | 14 | 12,3 | 67,3 % | 32,6 % | 76,8 % | 74,7 % |
+| Karl-Heine-Straße (Plagwitz) | 13 | 9,7 | 30,2 % | 14,4 % | 32,9 % | 60,2 % |
+| Wolfgang-Heinze-Straße (Connewitz) | 9 | 7,3 | 30,4 % | 9,7 % | 17,9 % | 55,0 % |
+| Georg-Schumann-Straße (Gohlis-Süd) | 9 | 6,9 | 45,6 % | 14,7 % | 29,7 % | 66,4 % |
+| Georg-Schwarz-Straße (Altlindenau) | 8 | 5,7 | 28,1 % | 12,9 % | 34,6 % | 58,7 % |
 
 „Spontan“ heißt: Man geht los, wann man will (Median über alle Startzeiten der Nacht). „Nach
 Fahrplan“ heißt: Man geht passend zur besten Verbindung der Stunde, das Warten im Lokal zählt
 nicht.
 
-- **Wer nachts spontan geht, braucht 9 bis 23 Minuten länger als am Tag.** Am größten ist der
-  Aufschlag aus Connewitz (Wolfgang-Heinze-Straße), am kleinsten aus der Innenstadt.
+- **Wer nachts spontan geht, braucht 9 bis 22 Minuten länger als am Tag.** Am größten
+  ist der Aufschlag aus Connewitz (Wolfgang-Heinze-Straße), am kleinsten aus der Innenstadt.
 - **Wer den Fahrplan kennt, kommt aus der Innenstadt so gut heim wie am Tag,** aus Connewitz
   und von der Georg-Schumann-Straße nicht: Dort bleibt auch mit Planung ein deutlicher Abstand.
 - **Das Rad ist fast überall die schnellste Wahl** (15 km/h angenommen). Nur von der
-  Reichsstraße kommen nachts mit Fahrplan etwas mehr junge Leipziger in 30 Minuten heim als mit
-  dem Rad (80,7 gegen 78,8 %).
+  Reichsstraße kommt nachts mit Fahrplan ein etwas größerer Teil in 30 Minuten heim als mit dem
+  Rad.
 
 ![Die 15 Verbindungen mit dem größten Nachholbedarf: Heimweg am Tag, nachts, mit dem Rad und zu Fuß](results/figures/heimweg_rangliste.png)
 
-**Nachholbedarf ohne Fahrgastzählung:** Für jede Verbindung vom Ausgehviertel in einen Ortsteil
-werden „verlorene Stunden“ gerechnet: Aufschlag der Nacht gegenüber dem Tag, mal junge Einwohner
-am Ziel, mal Lokale im Viertel. Das Maß sagt nicht, wie viele Menschen fahren, sondern wo viele
-fahren könnten und lange brauchen. Ortsteile in Laufweite (unter 25 Gehminuten) bleiben außen
-vor. Die ersten drei Plätze führen nach Reudnitz-Thonberg, wo mit 6.606 die meisten jungen
-Leipziger wohnen. Danach folgen Eisenbahnstraße nach Südvorstadt (nachts 52 statt 34 Minuten,
-mit dem Rad 23) und Karl-Heine-Straße nach Südvorstadt (46 statt 27 Minuten, zu Fuß 51). Alle 467 Verbindungen stehen in
+**Nachholbedarf:** Für jede Verbindung vom Ausgehviertel in einen Ortsteil werden „verlorene
+Stunden“ gerechnet: Aufschlag der Nacht gegenüber dem Tag, mal Ausgehpotenzial am Ziel, mal
+Nachtlokale im Viertel. Das Maß sagt nicht, wie viele Menschen fahren, sondern wo viele fahren
+könnten und lange brauchen. Ortsteile in Laufweite (unter 25 Gehminuten) bleiben außen vor.
+Die ersten 8 von 467 Verbindungen, Heimweg in Minuten:
+
+| Platz | Verbindung | Samstagnachmittag | nachts spontan | nachts nach Fahrplan | Rad | zu Fuß |
+|---|---|---|---|---|---|---|
+| 1 | Eisenbahnstraße → Südvorstadt | 34 | 53 | 37 | 23 | 63 |
+| 2 | Karl-Heine-Straße → Südvorstadt | 27 | 46 | 27 | 19 | 51 |
+| 3 | Karl-Liebknecht-Straße → Altlindenau | 33 | 50 | 34 | 22 | 59 |
+| 4 | Wolfgang-Heinze-Straße → Reudnitz-Thonberg | 29 | 54 | 40 | 21 | 56 |
+| 5 | Gottschedstraße → Reudnitz-Thonberg | 24 | 38 | 27 | 17 | 44 |
+| 6 | Karl-Liebknecht-Straße → Gohlis-Süd | 29 | 46 | 32 | 25 | 70 |
+| 7 | Georg-Schumann-Straße → Reudnitz-Thonberg | 29 | 53 | 36 | 26 | 71 |
+| 8 | Wolfgang-Heinze-Straße → Altlindenau | 37 | 67 | 46 | 27 | 75 |
+
+Sieben der ersten acht beginnen nicht in der Innenstadt, sondern verbinden zwei Stadtteile
+außerhalb von ihr. Alle Verbindungen stehen in
 [`results/tables/heimweg_verbindungen.csv`](results/tables/heimweg_verbindungen.csv).
+
+**Gegenprobe zur Altersannahme:** Dieselbe Rangliste mit anderen Gewichten, verglichen mit der
+Hauptrechnung (Rangkorrelation nach Spearman über alle Verbindungen):
+
+| Variante | Rangkorrelation | gleiche Verbindungen unter den ersten 15 | Platz 1 |
+|---|---|---|---|
+| gewichtet | 1,000 | 15 von 15 | Eisenbahnstraße → Südvorstadt |
+| nur 18 bis 29 | 0,985 | 12 von 15 | Wolfgang-Heinze-Straße → Reudnitz-Thonberg |
+| alle 18 bis 64 gleich | 0,993 | 14 von 15 | Eisenbahnstraße → Südvorstadt |
 
 ![Acht kleine Karten: Wie viel länger dauert der Heimweg nachts aus jedem Ausgehviertel](results/figures/heimweg_nachts.png)
 
-**Einschränkungen:** OpenStreetMap kennt nicht jedes Lokal und sagt nichts über dessen Größe.
-Für 38 % der Zellen hält der Zensus die Zahl der 18- bis 29-Jährigen geheim (kleine Werte);
-dort ist der Anteil des Ortsteils angesetzt, das betrifft 8.051 der 106.018 jungen Einwohner.
-Heimwege über 90 Minuten gehen mit 90 Minuten ein. Rad und Fußweg sind aus der Luftlinie
-geschätzt.
+**Einschränkungen:** OpenStreetMap kennt nicht jedes Lokal und nichts über dessen Größe; für
+122 der 288 Lokale fehlen Öffnungszeiten. Für rund 38 % der Zellen hält der Zensus die
+Altersklassen geheim (kleine Werte); dort ist der Anteil des Ortsteils angesetzt. Wer nachts in
+den Lokalen arbeitet, kommt in der Rechnung nicht vor. Heimwege über 90 Minuten gehen mit
+90 Minuten ein. Rad und Fußweg sind aus der Luftlinie geschätzt.
 
 ## Der Weg zur Haltestelle
 
