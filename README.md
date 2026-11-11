@@ -53,9 +53,12 @@ Je Ortsteil ist sie der Durchschnitt über seine Einwohner.
 
 - **Zwischen Zentrum und Rand liegt der Faktor 195.** Im Ortsteil Zentrum erreicht man tagsüber
   342.911 Menschen, in Althen-Kleinpösna 1.758.
-- **Nachts schrumpft die Stadt auf gut ein Drittel.** Im mittleren Ortsteil bleiben nachts 39 %
-  der Reichweite vom Tag, im Zentrum nur 22 %. Die besten Werte der Nacht entsprechen etwa dem,
-  was man in 30 Minuten zu Fuß schafft.
+- **Dienstagnacht bringt der Nachtverkehr in 30 Minuten nichts.** Nachts liegt die Reichweite
+  bei 49.892 Menschen, rein zu Fuß wären es 49.872. Die Nachtbusse fahren stündlich: Wer zu
+  einer beliebigen Zeit losgeht, wartet meist zu lange, um in 30 Minuten weiter zu kommen als
+  zu Fuß. Das liegt auch an der Messregel (ein Ziel zählt, wenn es bei mehr als der Hälfte der
+  Starts klappt); wer seinen Aufbruch nach dem Fahrplan richtet, kommt weiter. Der mittlere
+  Ortsteil behält nachts 39 % seiner Reichweite vom Tag, das Zentrum 22 %.
 - **Am Rand ändert die Nacht nichts mehr.** In Althen-Kleinpösna und
   Hartmannsdorf-Knautnaundorf ist die Reichweite tagsüber kaum größer als nachts: Auch am Tag
   kommt man in 30 Minuten fast nur so weit, wie die Füße tragen.
