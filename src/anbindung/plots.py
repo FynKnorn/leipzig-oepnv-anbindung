@@ -10,7 +10,7 @@ import matplotlib
 matplotlib.use("Agg")  # nur Dateien schreiben, kein Fenster öffnen
 import matplotlib.pyplot as plt
 import pandas as pd
-from matplotlib import font_manager
+from matplotlib import font_manager, patheffects
 from matplotlib.lines import Line2D
 from matplotlib.patches import FancyBboxPatch
 
@@ -100,8 +100,8 @@ def _tiles(fig: plt.Figure, items: list[tuple[str, str]], x0: float, y: float, w
         fig.add_artist(FancyBboxPatch((x, y - height), each, height, transform=fig.transFigure,
                                       boxstyle="round,pad=0,rounding_size=0.012", fc=TILE,
                                       ec="none"))
-        fig.text(x + 0.018, y - 0.03, value, fontsize=15, fontweight=600, va="center")
-        fig.text(x + 0.018, y - 0.063, label, fontsize=8, color=SECONDARY, va="center")
+        fig.text(x + 0.018, y - 0.35 * height, value, fontsize=15, fontweight=600, va="center")
+        fig.text(x + 0.018, y - 0.74 * height, label, fontsize=8, color=SECONDARY, va="center")
 
 
 def stop_access(cells: pd.DataFrame, districts: gpd.GeoDataFrame) -> Path:
@@ -312,3 +312,218 @@ def reach_ranking(table: pd.DataFrame) -> Path:
                handletextpad=0.2, columnspacing=1.2)
     fig.text(0.04, 0.012, textwrap.fill(CREDIT, 120), fontsize=7, color=MUTED, linespacing=1.4)
     return save(fig, "reichweite_rangliste")
+
+
+# --- Ausgehviertel und Heimweg ------------------------------------------------------------------
+
+HALO = [patheffects.withStroke(linewidth=2.6, foreground=SURFACE)]  # Schrift bleibt auf der Karte lesbar
+OSM_CREDIT = "Lokale: © OpenStreetMap-Mitwirkende (ODbL). "
+
+# 18- bis 29-Jährige je 100-m-Zelle: Obergrenze, Farbe, Beschriftung
+YOUNG_CLASSES = [
+    (5, "#e4e2da", "bis 5"),
+    (15, "#cde2fb", "5 bis 15"),
+    (30, "#8dbbf2", "15 bis 30"),
+    (60, "#3987e5", "30 bis 60"),
+    (float("inf"), "#0d366b", "über 60"),
+]
+# Aufschlag der Nacht gegenüber dem Tag in Minuten: Obergrenze, Farbe, Beschriftung
+EXTRA_CLASSES = [
+    (5, "#dcdad2", "bis 5 Minuten länger"),
+    (10, "#f6d3a8", "5 bis 10"),
+    (20, "#f09a4e", "10 bis 20"),
+    (float("inf"), "#b8431a", "über 20"),
+]
+
+
+def short(name: str) -> str:
+    """ "Eisenbahnstraße (Volkmarsdorf)" -> "Eisenbahnstraße" """
+    return name.split(" (")[0]
+
+
+def _classes(ax: plt.Axes, cells: pd.DataFrame, values, classes, size: float = 1.6) -> None:
+    lower = -np.inf
+    for upper, colour, _ in classes:
+        group = cells[(values > lower) & (values <= upper)]
+        ax.scatter(group["x"], group["y"], s=size, marker="s", color=colour, linewidths=0, zorder=2)
+        lower = upper
+
+
+def _base_map(ax: plt.Axes, districts: gpd.GeoDataFrame, lines: bool = True) -> None:
+    outline = districts.dissolve()
+    outline.plot(ax=ax, color=CITY_FILL, edgecolor="none", zorder=0)
+    if lines:
+        districts.boundary.plot(ax=ax, color=AXIS, lw=0.35, zorder=3)
+    outline.boundary.plot(ax=ax, color=MUTED, lw=0.7, zorder=4)
+    ax.set_axis_off()
+    ax.set_aspect("equal")
+
+
+def _class_legend(fig: plt.Figure, classes, title: str, extra=(), **where) -> None:
+    handles = list(extra) + [Line2D([], [], marker="s", ls="", color=colour, markersize=7, label=text)
+                             for _, colour, text in classes]
+    fig.legend(handles=handles, title=title, alignment="left", title_fontsize=9, fontsize=9,
+               handletextpad=0.3, columnspacing=1.6, ncol=len(handles), loc="lower left", **where)
+
+
+def young_and_venues(cells: gpd.GeoDataFrame, districts: gpd.GeoDataFrame, young: pd.Series,
+                     venues: pd.DataFrame, quarters: pd.DataFrame) -> Path:
+    """Eine Karte: wo die 18- bis 29-Jährigen wohnen, wo die Lokale sind, und die Ausgehviertel."""
+    use_style()
+    in_quarters = int((venues["quarter"] >= 0).sum())
+    fig, ax = plt.subplots(figsize=(9.6, 10.6))
+    fig.subplots_adjust(left=0.03, right=0.97, top=0.79, bottom=0.07)
+    fig.text(0.04, 0.975, textwrap.fill(
+        f"{de(round(young.sum(), -3))} Leipziger sind 18 bis 29 Jahre alt, und {len(quarters)} "
+        f"Ausgehviertel bündeln {in_quarters} der {len(venues)} Lokale", 58),
+        fontsize=16, fontweight="bold", va="top", linespacing=1.15)
+    fig.text(0.04, 0.905, textwrap.fill(
+        "Blau: Einwohner von 18 bis 29 Jahren je 100-m-Zelle. Orange: Bars, Kneipen und Clubs. Ein "
+        f"Ausgehviertel ist eine Kette von mindestens {config.QUARTER_MIN_VENUES} Lokalen mit "
+        f"höchstens {config.QUARTER_LINK_M} m Abstand; in Klammern die Zahl der Lokale.", 104),
+        fontsize=10, color=SECONDARY, va="top", linespacing=1.4)
+    _tiles(fig, [(f"{de(100 * young.sum() / cells['residents'].sum())} %", "der Leipziger sind 18 bis 29"),
+                 (de(len(venues)), "Bars, Kneipen und Clubs"),
+                 (de(len(quarters)), "Ausgehviertel"),
+                 (f"{de(100 * in_quarters / len(venues))} %", "der Lokale liegen darin")],
+           0.04, 0.855, 0.92, height=0.058)
+    _base_map(ax, districts)
+    _classes(ax, cells, young, YOUNG_CLASSES, size=3.2)
+    ax.scatter(venues["x"], venues["y"], s=9, color=ORANGE, edgecolors=SURFACE, linewidths=0.3,
+               zorder=5)
+    # Beschriftung links und rechts neben der Stadtmitte, untereinander ohne Überlappung
+    middle = quarters["x"].median()
+    for side in (-1, 1):
+        group = quarters[(quarters["x"] > middle) == (side > 0)].sort_values("y")
+        heights = np.linspace(group["y"].mean() - 1100 * (len(group) - 1),
+                              group["y"].mean() + 1100 * (len(group) - 1), len(group))
+        for quarter, height in zip(group.itertuples(), heights):
+            ax.annotate(f"{short(quarter.name)} ({quarter.venues})", (quarter.x, quarter.y),
+                        xytext=(middle + side * 7200, height), textcoords="data",
+                        ha="left" if side > 0 else "right", va="center", fontsize=8.5,
+                        fontweight="bold", path_effects=HALO, zorder=7,
+                        arrowprops={"arrowstyle": "-", "color": INK, "lw": 0.7})
+    _class_legend(fig, YOUNG_CLASSES, "Einwohner von 18 bis 29 je Zelle",
+                  extra=[Line2D([], [], marker="o", ls="", color=ORANGE, markersize=6, label="Lokal")],
+                  bbox_to_anchor=(0.03, 0.028))
+    fig.text(0.04, 0.012, textwrap.fill(OSM_CREDIT + CREDIT, 150), fontsize=7, color=MUTED,
+             linespacing=1.4)
+    return save(fig, "junge_leute_und_lokale")
+
+
+def night_way_home(cells: gpd.GeoDataFrame, districts: gpd.GeoDataFrame, table: pd.DataFrame,
+                   quarters: pd.DataFrame) -> Path:
+    """Je Ausgehviertel eine kleine Karte: Wie viel länger dauert der Heimweg in der Nacht?"""
+    use_style()
+    extra = {}
+    for quarter in quarters.itertuples():
+        part = table[table["quarter"] == quarter.quarter]
+        extra[quarter.quarter] = float(np.average(part["night"] - part["day"], weights=part["young"]))
+    fig, axes = plt.subplots(2, 4, figsize=(13, 9.4))
+    fig.subplots_adjust(left=0.02, right=0.98, top=0.815, bottom=0.085, wspace=0.02, hspace=0.12)
+    _heading(
+        fig,
+        f"Nachts dauert der Heimweg {de(min(extra.values()))} bis {de(max(extra.values()))} "
+        "Minuten länger als am Tag",
+        "Heimweg von Tür zu Tür aus jedem Ausgehviertel: Nacht auf Sonntag (0 bis 4 Uhr, spontaner "
+        "Aufbruch) gegen Samstagnachmittag (14 bis 16 Uhr). Zahl im Titel: Durchschnitt für die "
+        "18- bis 29-Jährigen der Stadt.",
+        0.03, 0.975, 80)
+    for ax, quarter in zip(axes.flat, quarters.itertuples()):
+        part = table[table["quarter"] == quarter.quarter]
+        _base_map(ax, districts, lines=False)
+        _classes(ax, cells, (part["night"] - part["day"]).to_numpy(), EXTRA_CLASSES, size=0.9)
+        ax.scatter(quarter.x, quarter.y, s=40, color=BLUE, edgecolors=SURFACE, linewidths=1.1, zorder=6)
+        ax.set_title(f"{short(quarter.name)}: +{de(extra[quarter.quarter])} Min.", loc="left",
+                     fontsize=10, fontweight="bold", pad=4)
+    _class_legend(fig, EXTRA_CLASSES, "Heimweg nachts gegenüber dem Tag",
+                  extra=[Line2D([], [], marker="o", ls="", color=BLUE, markersize=7,
+                                label="Ausgehviertel")], bbox_to_anchor=(0.03, 0.022))
+    fig.text(0.03, 0.008, OSM_CREDIT + CREDIT, fontsize=7, color=MUTED)
+    return save(fig, "heimweg_nachts")
+
+
+def home_ranking(relations: pd.DataFrame, top: int = 15) -> Path:
+    """Die Verbindungen mit dem größten Nachholbedarf: Tag, Nacht, Rad und Fußweg im Vergleich."""
+    use_style()
+    table = relations.head(top).iloc[::-1].reset_index(drop=True)
+    first = relations.iloc[0]
+    fig, ax = plt.subplots(figsize=(9.6, 8.4))
+    fig.subplots_adjust(left=0.40, right=0.96, top=0.74, bottom=0.11)
+    fig.text(0.04, 0.975, textwrap.fill(
+        f"Größter Nachholbedarf: {short(first['ausgehviertel'])} nach {first['ortsteil']}, nachts "
+        f"{de(first['nacht_spontan_min'])} statt {de(first['tag_min'])} Minuten", 60),
+        fontsize=16, fontweight="bold", va="top", linespacing=1.15)
+    fig.text(0.04, 0.895, textwrap.fill(
+        "Heimweg vom Ausgehviertel in den Ortsteil, Durchschnitt für die 18- bis 29-Jährigen dort. "
+        "Sortiert nach verlorenen Stunden: Aufschlag der Nacht mal junge Einwohner am Ziel mal "
+        "Lokale im Viertel. Gezählt wird niemand, das Maß zeigt, wo viele fahren könnten und "
+        "lange brauchen.", 108), fontsize=10, color=SECONDARY, va="top", linespacing=1.4)
+    rows = np.arange(len(table))
+    ax.hlines(rows, table["tag_min"], table["nacht_spontan_min"], color=GRID, lw=2.4, zorder=1)
+    marks = [("rad_min", AQUA, "D", 22, "Fahrrad"), ("tag_min", BLUE, "o", 34, "Samstagnachmittag"),
+             ("nacht_geplant_min", "#f6c08a", "o", 34, "nachts nach Fahrplan"),
+             ("nacht_spontan_min", ORANGE, "o", 34, "nachts spontan"),
+             ("zu_fuss_min", MUTED, "|", 90, "zu Fuß")]
+    for column, colour, marker, size, label in marks:
+        ax.scatter(table[column], rows, s=size, color=colour, marker=marker, zorder=3, label=label,
+                   edgecolors=SURFACE if marker != "|" else colour, linewidths=0.6 if marker != "|" else 1.6)
+    ax.set_yticks(rows, [f"{short(r.ausgehviertel)} → {r.ortsteil}\n{de(r.junge_einwohner)} junge Einwohner"
+                         for r in table.itertuples()], fontsize=8.5, linespacing=1.25)
+    ax.set_xlim(0, 90)
+    ax.set_ylim(-0.7, len(table) - 0.3)
+    ax.set_xlabel("Minuten von Tür zu Tür", color=SECONDARY)
+    ax.xaxis.grid(True, color=GRID, lw=0.6)
+    ax.set_axisbelow(True)
+    ax.tick_params(length=0, labelcolor=SECONDARY)
+    ax.tick_params(axis="y", labelcolor=INK)
+    for side in ("top", "right", "left"):
+        ax.spines[side].set_visible(False)
+    ax.spines["bottom"].set_color(AXIS)
+    fig.legend(loc="upper left", bbox_to_anchor=(0.03, 0.795), ncol=5, fontsize=8.5,
+               handletextpad=0.2, columnspacing=1.2)
+    fig.text(0.04, 0.012, textwrap.fill(OSM_CREDIT + CREDIT, 150), fontsize=7, color=MUTED,
+             linespacing=1.4)
+    return save(fig, "heimweg_rangliste")
+
+
+def day_profile(city: pd.DataFrame) -> Path:
+    """Der Tagesgang: erreichbare Einwohner in 30 Minuten für jede Stunde, je Tag ein Feld."""
+    use_style()
+    days = list(config.PROFILE_DAYS)
+    weekday = city[city["tag"] == days[0]].set_index("stunde")
+    best, worst = weekday["spontan"].idxmax(), weekday["spontan"].idxmin()
+    on_foot = city["zu_fuss"].iloc[0]
+    fig, axes = plt.subplots(1, len(days), figsize=(13, 6.2), sharey=True)
+    fig.subplots_adjust(left=0.06, right=0.98, top=0.70, bottom=0.14, wspace=0.06)
+    _heading(
+        fig,
+        f"{days[0]}s um {best} Uhr erreicht man {de(round(weekday['spontan'][best], -3))} Leipziger, "
+        f"um {worst} Uhr {de(round(weekday['spontan'][worst], -3))}",
+        "Einwohner in 30 Minuten Reichweite von Tür zu Tür, Durchschnitt über alle Leipziger, für "
+        f"jede Stunde des Tages (Starts alle {config.HOURLY_STEP_MIN} Minuten). Spontan: klappt bei "
+        "mehr als der Hälfte der Starts. Nach Fahrplan: klappt bei mindestens einem Start der Stunde.",
+        0.03, 0.97, 80)
+    for ax, day in zip(axes, days):
+        part = city[city["tag"] == day]
+        ax.axhline(on_foot / 1000, color=MUTED, lw=1.1, ls=(0, (4, 3)), label="nur zu Fuß")
+        ax.plot(part["stunde"] + 0.5, part["geplant"] / 1000, color="#9ec5f4", lw=2,
+                label="nach Fahrplan losgehen")
+        ax.plot(part["stunde"] + 0.5, part["spontan"] / 1000, color=BLUE, lw=2.4,
+                label="spontan losgehen")
+        ax.set_title(day, loc="left", fontsize=10.5, fontweight="bold", pad=6)
+        ax.set_xlim(0, 24)
+        ax.set_xticks(range(0, 25, 3), [f"{h} Uhr" for h in range(0, 25, 3)], fontsize=8)
+        ax.set_ylim(0, None)
+        ax.yaxis.grid(True, color=GRID, lw=0.6)
+        ax.set_axisbelow(True)
+        ax.tick_params(length=0, labelcolor=SECONDARY)
+        for side in ("top", "right", "left"):
+            ax.spines[side].set_visible(False)
+        ax.spines["bottom"].set_color(AXIS)
+    axes[0].set_ylabel("Erreichbare Einwohner (in Tausend)", color=SECONDARY)
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles[::-1], labels[::-1], loc="lower left", bbox_to_anchor=(0.03, 0.035), ncol=3,
+               fontsize=9)
+    fig.text(0.03, 0.012, CREDIT, fontsize=7, color=MUTED)
+    return save(fig, "tagesgang")

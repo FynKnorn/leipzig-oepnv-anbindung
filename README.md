@@ -67,6 +67,59 @@ Je Ortsteil ist sie der Durchschnitt über seine Einwohner.
 
 Alle Werte je Ortsteil stehen in [`results/tables/reichweite.csv`](results/tables/reichweite.csv).
 
+## Ausgehviertel: Kommt man nachts nach Hause?
+
+![Karte von Leipzig: wo die 18- bis 29-Jährigen wohnen, wo Bars, Kneipen und Clubs liegen, und die acht Ausgehviertel](results/figures/junge_leute_und_lokale.png)
+
+Die 288 Bars, Kneipen und Clubs aus OpenStreetMap bilden acht Ausgehviertel, Ketten von
+mindestens 8 Lokalen mit höchstens 150 m Abstand. 106.000 Leipziger sind 18 bis 29 Jahre alt
+(Zensus 2022, 100-m-Raster). Für jedes Viertel wird der Heimweg von Tür zu Tür zu jeder
+bewohnten Zelle gerechnet: in der Nacht von Samstag auf Sonntag (0 bis 4 Uhr) und zum Vergleich
+am Samstagnachmittag (14 bis 16 Uhr).
+
+Anteil der 18- bis 29-Jährigen der Stadt, die in 30 Minuten zu Hause wären:
+
+| Ausgehviertel | Lokale | Samstagnachmittag | nachts spontan | nachts nach Fahrplan | mit dem Rad |
+|---|---|---|---|---|---|
+| Gottschedstraße (Zentrum-West) | 20 | 68,5 % | 24,7 % | 76,1 % | 79,1 % |
+| Karl-Liebknecht-Straße (Südvorstadt) | 18 | 49,3 % | 17,6 % | 47,3 % | 73,9 % |
+| Eisenbahnstraße (Volkmarsdorf) | 15 | 35,6 % | 22,0 % | 33,1 % | 67,7 % |
+| Reichsstraße (Zentrum) | 14 | 72,0 % | 37,9 % | 80,7 % | 78,8 % |
+| Karl-Heine-Straße (Plagwitz) | 13 | 28,5 % | 13,5 % | 31,5 % | 61,3 % |
+| Wolfgang-Heinze-Straße (Connewitz) | 9 | 32,6 % | 9,0 % | 18,5 % | 58,9 % |
+| Georg-Schumann-Straße (Gohlis-Süd) | 9 | 49,9 % | 14,6 % | 30,3 % | 70,4 % |
+| Georg-Schwarz-Straße (Altlindenau) | 8 | 27,3 % | 11,9 % | 33,6 % | 58,6 % |
+
+„Spontan“ heißt: Man geht los, wann man will (Median über alle Startzeiten der Nacht). „Nach
+Fahrplan“ heißt: Man geht passend zur besten Verbindung der Stunde, das Warten im Lokal zählt
+nicht.
+
+- **Wer nachts spontan geht, braucht 9 bis 23 Minuten länger als am Tag.** Am größten ist der
+  Aufschlag aus Connewitz (Wolfgang-Heinze-Straße), am kleinsten aus der Innenstadt.
+- **Wer den Fahrplan kennt, kommt aus der Innenstadt so gut heim wie am Tag,** aus Connewitz
+  und von der Georg-Schumann-Straße nicht: Dort bleibt auch mit Planung ein deutlicher Abstand.
+- **Das Rad schlägt den Nahverkehr von jedem Ausgehviertel aus,** nachts wie am Tag (15 km/h
+  angenommen).
+
+![Die 15 Verbindungen mit dem größten Nachholbedarf: Heimweg am Tag, nachts, mit dem Rad und zu Fuß](results/figures/heimweg_rangliste.png)
+
+**Nachholbedarf ohne Fahrgastzählung:** Für jede Verbindung vom Ausgehviertel in einen Ortsteil
+werden „verlorene Stunden“ gerechnet: Aufschlag der Nacht gegenüber dem Tag, mal junge Einwohner
+am Ziel, mal Lokale im Viertel. Das Maß sagt nicht, wie viele Menschen fahren, sondern wo viele
+fahren könnten und lange brauchen. Ortsteile in Laufweite (unter 25 Gehminuten) bleiben außen
+vor. Vorn liegen Verbindungen quer zur Innenstadt, zum Beispiel Eisenbahnstraße nach
+Südvorstadt (nachts 52 statt 34 Minuten, mit dem Rad 23) und Karl-Heine-Straße nach Südvorstadt
+(46 statt 27 Minuten, zu Fuß 51). Alle 467 Verbindungen stehen in
+[`results/tables/heimweg_verbindungen.csv`](results/tables/heimweg_verbindungen.csv).
+
+![Acht kleine Karten: Wie viel länger dauert der Heimweg nachts aus jedem Ausgehviertel](results/figures/heimweg_nachts.png)
+
+**Einschränkungen:** OpenStreetMap kennt nicht jedes Lokal und sagt nichts über dessen Größe.
+Für 38 % der Zellen hält der Zensus die Zahl der 18- bis 29-Jährigen geheim (kleine Werte);
+dort ist der Anteil des Ortsteils angesetzt, das betrifft 8.051 der 106.018 jungen Einwohner.
+Heimwege über 90 Minuten gehen mit 90 Minuten ein. Rad und Fußweg sind aus der Luftlinie
+geschätzt.
+
 ## Der Weg zur Haltestelle
 
 ![Drei Karten von Leipzig: Fußweg von jeder bewohnten Zelle zur nächsten Abfahrt, tagsüber, nachts und am Sonntag](results/figures/weg_zur_haltestelle.png)
@@ -150,6 +203,8 @@ pytest
 |---|---|---|
 | Grenzen der 63 Ortsteile und 10 Stadtbezirke | [Stadt Leipzig, Amt für Statistik und Wahlen](https://www.leipzig.de/buergerservice-und-verwaltung/unsere-stadt/statistik-und-zahlen) | dl-de/by-2-0 |
 | Einwohner je 100-m-Zelle, Zensus 2022 | [Statistische Ämter des Bundes und der Länder](https://www.zensus2022.de) | dl-de/by-2-0 |
+| Einwohner nach fünf Altersklassen je 100-m-Zelle, Zensus 2022 | [Statistische Ämter des Bundes und der Länder](https://www.zensus2022.de) | dl-de/by-2-0 |
+| Bars, Kneipen und Clubs (`amenity` = bar, pub, nightclub), abgefragt am 11.11.2026 | [OpenStreetMap](https://www.openstreetmap.org/copyright) über die Overpass-API | ODbL |
 | Soll-Fahrplan aller Verkehrsunternehmen im MDV-Gebiet (GTFS, mastscharf), wöchentlich aktualisiert | [Mitteldeutscher Verkehrsverbund](https://www.mdv.de/service/downloads), geladen am 11.11.2026 | CC BY 4.0 DE |
 
 Die Daten liegen in `data/` und kommen nicht ins Repo. Der Fahrplan bleibt als ZIP gepackt, die
@@ -162,7 +217,7 @@ Der Aufbau folgt [Cookiecutter Data Science](https://cookiecutter-data-science.d
 
 | Ordner | Inhalt |
 |---|---|
-| `src/anbindung/` | der Code als Python-Paket (`config.py` Einstellungen, `gtfs.py` Fahrplan, `places.py` Ortsteile und Einwohner, `walk.py` Fußwege, `access.py` Weg zur Haltestelle, `router.py` Reisezeit-Rechner, `reach.py` Reisezeit von Tür zu Tür, `plots.py` Abbildungen) |
+| `src/anbindung/` | der Code als Python-Paket (`config.py` Einstellungen, `gtfs.py` Fahrplan, `places.py` Ortsteile und Einwohner, `walk.py` Fußwege, `access.py` Weg zur Haltestelle, `router.py` Reisezeit-Rechner, `reach.py` Reisezeit von Tür zu Tür und Reichweite, `nightlife.py` Ausgehviertel und junge Einwohner, `heimweg.py` Heimweg bei Nacht, `plots.py` Abbildungen) |
 | `tests/` | Tests, laufen ohne Daten und ohne Internet |
 | `notebooks/` | Jupyter-Notebooks, eins pro Schritt |
 | `data/` | Daten (nicht im Repo) |

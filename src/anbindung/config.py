@@ -95,6 +95,49 @@ TRAVEL_BUDGET_MIN = 30  # "Wie weit kommt man in 30 Minuten?"
 # Minuten gestartet; die "übliche" Reisezeit zu einem Ziel ist der Median über diese Starts.
 START_STEP_MIN = 5
 
+# --- Tagesgang ----------------------------------------------------------------------------------
+
+# Für jede Stunde dieser Tage wird die 30-Minuten-Reichweite gerechnet, mit Starts alle
+# HOURLY_STEP_MIN Minuten. Die Stunden 0 bis 4 am Samstag sind die Nacht von Freitag auf Samstag.
+PROFILE_DAYS = {
+    "Dienstag": date(2026, 11, 24),
+    "Samstag": date(2026, 11, 28),
+    "Sonntag": date(2026, 11, 29),
+}
+HOURLY_STEP_MIN = 10
+
+# --- Ausgehviertel und junge Leute --------------------------------------------------------------
+
+OSM_DIR = RAW_DIR / "osm"  # Abfragen bei OpenStreetMap, mit Datum im Dateinamen
+OVERPASS_URL = "https://overpass-api.de/api/interpreter"
+VENUE_KINDS = {"bar": "Bar", "pub": "Kneipe", "nightclub": "Club"}  # OSM-Schlüssel amenity
+
+# Ein Ausgehviertel ist eine Kette von Lokalen, in der jedes höchstens QUARTER_LINK_M vom
+# nächsten entfernt liegt, mit mindestens QUARTER_MIN_VENUES Lokalen.
+QUARTER_LINK_M = 150
+QUARTER_MIN_VENUES = 8
+
+# Einwohner nach fünf Altersklassen je 100-m-Zelle, Zensus 2022. "Jung" heißt hier 18 bis 29.
+AGE_SOURCE = {
+    "url": "https://www.destatis.de/static/DE/zensus/gitterdaten/Alter_in_5_Altersklassen.zip",
+    "file": "Alter_in_5_Altersklassen/Zensus2022_Alter_in_5_Altersklassen_100m-Gitter.csv",
+    "license": "dl-de/by-2-0, Statistische Ämter des Bundes und der Länder, Zensus 2022",
+}
+
+# --- Heimweg aus den Ausgehvierteln -------------------------------------------------------------
+
+# Verglichen wird die Nacht von Samstag auf Sonntag mit dem Samstagnachmittag davor.
+# (Tag, erste Startzeit, letzte Startzeit; Starts alle START_STEP_MIN Minuten)
+HOME_NIGHT = (date(2026, 11, 29), "00:00", "04:00")
+HOME_DAY = (date(2026, 11, 28), "14:00", "16:00")
+HOME_BUDGET_MIN = 90  # längere Heimwege zählen als "nicht erreichbar" und gehen mit 90 ein
+# Zum Vergleich: Fahrrad mit 15 km/h auf dem Umweg wie zu Fuß, plus Zeit zum Auf- und Abschließen
+BIKE_SPEED_M_PER_MIN = 250.0
+BIKE_EXTRA_MIN = 3.0
+# Ortsteile, die im Schnitt näher als so viele Gehminuten am Ausgehviertel liegen, brauchen
+# keinen Nachtverkehr und kommen nicht in die Rangliste
+HOME_MIN_WALK_MIN = 25.0
+
 # Beispiel für die Karte in der README: Start am Halt mit diesem Namen (genauer: an der
 # bewohnten Zelle, die ihm am nächsten liegt)
 EXAMPLE_START = ("Leipzig, Lausen", "Lausen (Endstelle der Linie 1)")

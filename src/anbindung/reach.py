@@ -101,7 +101,7 @@ def egress_rings(net: Network) -> list[tuple[int, sparse.csr_matrix]]:
     """Je Fußweg-Länge in Sekunden: die Tabelle [Ziel, Halt] der Paare mit genau dieser Länge."""
     seconds = np.rint(net.links["minutes"] * 60).astype(int)
     shape = (len(net.cells), len(net.stops))
-    return [(int(length), sparse.csr_matrix(
+    return [(int(length), sparse.csc_matrix(
         (np.ones(len(part), np.float32), (part["origin"], part["stop"])), shape=shape))
         for length, part in net.links.groupby(seconds)]
 
@@ -123,11 +123,13 @@ def reached_by_ride(net: Network, table: router.Timetable, rings: list, start: i
     arrival = router.scan(table.between(start, end), ready, net.paths,
                           deadline=np.full(n, end, np.int32))
     left = end - arrival  # Sekunden, die am Halt noch übrig sind (negativ: nie angekommen)
+    used = np.flatnonzero(left.max(axis=1) >= rings[0][0])  # Halte, an denen jemand ankommt
+    left = left[used]
     hits = np.zeros((n, n), np.float32)
     for seconds, near in rings:
         enough = left >= seconds
         if enough.any():
-            hits += near @ enough.astype(np.float32)
+            hits += near[:, used] @ enough.astype(np.float32)
     return hits > 0
 
 
@@ -150,6 +152,66 @@ def reachable_residents(feed: Path, net: Network) -> pd.DataFrame:
     residents = net.cells["residents"].to_numpy(np.float64)
     return pd.DataFrame({window: residents @ usually_reached(feed, net, window)
                          for window in config.TIME_WINDOWS}, index=net.cells.index).round().astype(int)
+
+
+def hourly_reach(feed: Path, net: Network, day) -> pd.DataFrame:
+    """Der Tagesgang: erreichbare Einwohner in 30 Minuten je Zelle und Stunde eines Tages.
+
+    Zwei Spalten je Stunde:
+    - "<Stunde>_spontan": man geht los, wann man will. Ein Ziel zählt, wenn es bei mehr als der
+      Hälfte der Starts der Stunde klappt.
+    - "<Stunde>_geplant": man richtet sich nach dem Fahrplan. Ein Ziel zählt, wenn es bei
+      mindestens einem Start der Stunde klappt.
+    """
+    budget = config.TRAVEL_BUDGET_MIN * 60
+    table = router.timetable(gtfs.connections(feed, day, 0, 86400 + budget), net.stops["stop_id"])
+    rings = egress_rings(net)
+    on_foot = walkable(net).toarray()
+    residents = net.cells["residents"].to_numpy(np.float64)
+    minutes = range(0, 60, config.HOURLY_STEP_MIN)
+    columns = {}
+    for hour in range(24):
+        count = np.zeros(on_foot.shape, np.uint8)
+        for minute in minutes:
+            count += reached_by_ride(net, table, rings, hour * 3600 + minute * 60)
+        columns[f"{hour:02d}_spontan"] = residents @ ((count > len(minutes) // 2) | on_foot)
+        columns[f"{hour:02d}_geplant"] = residents @ ((count > 0) | on_foot)
+    return pd.DataFrame(columns, index=net.cells.index).round().astype(int)
+
+
+def profile_results(feed: Path, net: Network, name: str) -> pd.DataFrame:
+    """hourly_reach() für einen Tag aus config.PROFILE_DAYS, nur einmal je Fahrplanstand gerechnet."""
+    path = config.PROCESSED_DIR / f"tagesgang_{feed.parent.name}_{name.lower()}.parquet"
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        hourly_reach(feed, net, config.PROFILE_DAYS[name]).to_parquet(path, compression="zstd")
+    return pd.read_parquet(path)
+
+
+def profile_tables(feed: Path, net: Network) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Der Tagesgang als zwei Tabellen: stadtweit (tag, stunde, spontan, geplant, zu_fuss) und
+    je Ortsteil (dazu ortsteil_nr und ortsteil). Werte: erreichbare Einwohner in 30 Minuten im
+    Durchschnitt über die Einwohner; zu_fuss ist die Reichweite ganz ohne Bus und Bahn."""
+    residents = net.cells["residents"].to_numpy(np.float64)
+    on_foot = pd.Series(walkable(net).T @ residents, index=net.cells.index)
+    parts = []
+    for name in config.PROFILE_DAYS:
+        cells = profile_results(feed, net, name)
+        for hour in range(24):
+            parts.append(pd.DataFrame({
+                "ortsteil_nr": net.cells["district_code"], "ortsteil": net.cells["district"],
+                "tag": name, "stunde": hour, "residents": residents,
+                "spontan": cells[f"{hour:02d}_spontan"], "geplant": cells[f"{hour:02d}_geplant"],
+                "zu_fuss": on_foot}))
+    long = pd.concat(parts, ignore_index=True)
+    values = ["spontan", "geplant", "zu_fuss"]
+    long[values] = long[values].mul(long["residents"], axis=0)
+
+    def mean(keys: list[str]) -> pd.DataFrame:
+        sums = long.groupby(keys, sort=False)[values + ["residents"]].sum()
+        return sums[values].div(sums["residents"], axis=0).round().astype(int).reset_index()
+
+    return mean(["tag", "stunde"]), mean(["ortsteil_nr", "ortsteil", "tag", "stunde"])
 
 
 def nearest_cell(net: Network, stop_name: str) -> int:
@@ -201,6 +263,11 @@ def main() -> None:
     print(plots.reach_ranking(table))
     city = reached.mul(net.cells["residents"], axis=0).sum() / net.cells["residents"].sum()
     print("Stadtweit im Schnitt erreichbar:", city.round().astype(int).to_dict())
+
+    city, per_district = profile_tables(feed, net)
+    city.to_csv(config.TABLES_DIR / "tagesgang_stadt.csv", index=False)
+    per_district.to_csv(config.TABLES_DIR / "tagesgang_ortsteile.csv", index=False)
+    print(plots.day_profile(city))
 
     stop_name, label = config.EXAMPLE_START
     origin = nearest_cell(net, stop_name)
