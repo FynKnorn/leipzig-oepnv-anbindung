@@ -26,16 +26,18 @@ def _starts(first: str, last: str) -> list[int]:
     return list(range(gtfs.clock(first), gtfs.clock(last), config.START_STEP_MIN * 60))
 
 
-def travel_times(feed: Path, net: reach.Network, origins: np.ndarray, when: tuple) -> np.ndarray:
-    """Reisezeiten [Startzeit, Viertel, Ziel] in Minuten; länger als HOME_BUDGET_MIN zählt als
-    HOME_BUDGET_MIN."""
+def travel_times(feed: Path, net: reach.Network, origins: np.ndarray, when: tuple
+                 ) -> tuple[np.ndarray, list[int]]:
+    """Reisezeiten [Startzeit, Viertel, Ziel] in Minuten und die Startzeiten dazu (Sekunden);
+    länger als HOME_BUDGET_MIN zählt als HOME_BUDGET_MIN."""
     day, first, last = when
     budget = config.HOME_BUDGET_MIN
+    starts = _starts(first, last)
     table = router.timetable(
         gtfs.connections(feed, day, gtfs.clock(first), gtfs.clock(last) + budget * 60),
         net.stops["stop_id"])
-    runs = [reach.door_to_door(net, table, origins, start, budget) for start in _starts(first, last)]
-    return np.minimum(np.stack(runs), budget)
+    runs = [reach.door_to_door(net, table, origins, start, budget) for start in starts]
+    return np.minimum(np.stack(runs), budget), starts
 
 
 def spontaneous(times: np.ndarray) -> np.ndarray:
@@ -43,11 +45,11 @@ def spontaneous(times: np.ndarray) -> np.ndarray:
     return np.median(times, axis=0)
 
 
-def planned(times: np.ndarray) -> np.ndarray:
-    """Nach Fahrplan losgehen: je Stunde der beste Start, davon der Median über die Stunden."""
-    per_hour = 60 // config.START_STEP_MIN
-    hours = times.reshape(-1, per_hour, *times.shape[1:])
-    return np.median(hours.min(axis=1), axis=0)
+def planned(times: np.ndarray, hours: np.ndarray) -> np.ndarray:
+    """Nach Fahrplan losgehen: je Stunde der beste Start, davon der Median über die Stunden.
+    `hours` nennt zu jeder Startzeit ihre Stunde (bei mehreren Nächten: je Nacht eigene Nummern)."""
+    best = [times[hours == hour].min(axis=0) for hour in np.unique(hours)]
+    return np.median(np.stack(best), axis=0)
 
 
 def cell_table(feed: Path, net: reach.Network, quarters: pd.DataFrame) -> pd.DataFrame:
@@ -56,8 +58,10 @@ def cell_table(feed: Path, net: reach.Network, quarters: pd.DataFrame) -> pd.Dat
     xy = net.cells[["x", "y"]].to_numpy()
     origins = np.array([int(np.hypot(xy[:, 0] - q.x, xy[:, 1] - q.y).argmin())
                         for q in quarters.itertuples()])
-    night = np.concatenate([travel_times(feed, net, origins, when) for when in config.HOME_NIGHTS])
-    day = spontaneous(travel_times(feed, net, origins, config.HOME_DAY))
+    nights = [travel_times(feed, net, origins, when) for when in config.HOME_NIGHTS]
+    night = np.concatenate([times for times, _ in nights])
+    hours = np.concatenate([100 * k + np.array(starts) // 3600 for k, (_, starts) in enumerate(nights)])
+    day = spontaneous(travel_times(feed, net, origins, config.HOME_DAY)[0])
     metres = np.hypot(xy[origins, None, 0] - xy[None, :, 0], xy[origins, None, 1] - xy[None, :, 1])
     ages = nightlife.age_groups(net.cells).reset_index(drop=True)
     parts = []
@@ -65,7 +69,7 @@ def cell_table(feed: Path, net: reach.Network, quarters: pd.DataFrame) -> pd.Dat
         parts.append(pd.DataFrame({
             "quarter": quarter.quarter, "cell": np.arange(len(xy)),
             "district": net.cells["district"].to_numpy(),
-            "day": day[k], "night": spontaneous(night)[k], "night_planned": planned(night)[k],
+            "day": day[k], "night": spontaneous(night)[k], "night_planned": planned(night, hours)[k],
             "walk": walk.minutes(metres[k]),
             "bike": metres[k] * config.WALK_DETOUR / config.BIKE_SPEED_M_PER_MIN + config.BIKE_EXTRA_MIN,
         }).join(ages))

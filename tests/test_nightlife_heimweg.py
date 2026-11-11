@@ -44,11 +44,11 @@ def test_fill_young_uses_the_district_share_where_the_census_is_silent():
 
 
 def test_spontaneous_and_planned_departures():
-    per_hour = 60 // config.START_STEP_MIN
-    hour_1 = np.linspace(20, 75, per_hour)  # wer passend geht, braucht 20 Minuten
-    hour_2 = np.full(per_hour, 40.0)
+    hour_1 = np.linspace(20, 75, 9)  # wer passend geht, braucht 20 Minuten
+    hour_2 = np.full(8, 40.0)
     times = np.concatenate([hour_1, hour_2]).reshape(-1, 1, 1)
-    assert heimweg.planned(times)[0, 0] == 30.0  # Median aus 20 und 40
+    hours = np.array([0] * 9 + [1] * 8)
+    assert heimweg.planned(times, hours)[0, 0] == 30.0  # Median aus 20 und 40
     assert heimweg.spontaneous(times)[0, 0] == 40.0
 
 

@@ -91,20 +91,24 @@ TIME_WINDOWS = {
     "Wochenende": (date(2026, 11, 29), "10:00", "12:00"),  # Sonntag
 }
 TRAVEL_BUDGET_MIN = 30  # "Wie weit kommt man in 30 Minuten?"
-# Die Reisezeit hängt davon ab, wann man losgeht. Deshalb wird im Zeitfenster alle START_STEP_MIN
-# Minuten gestartet; die "übliche" Reisezeit zu einem Ziel ist der Median über diese Starts.
-START_STEP_MIN = 5
+# Die Reisezeit hängt davon ab, wann man losgeht. Deshalb wird alle START_STEP_MIN Minuten
+# gestartet; die "übliche" Reisezeit zu einem Ziel ist der Median über diese Starts.
+# 7 Minuten, weil die Zahl zu keinem üblichen Takt passt: Bei Starts alle 5 oder 10 Minuten
+# trifft man einen 10-Minuten-Takt immer in derselben Phase und misst Glück oder Pech statt des
+# Durchschnitts. Probe für Dienstag 12 Uhr, erreichbare Einwohner (spontan / nach Fahrplan):
+# 10 min 141.280 / 165.763, 7 min 143.151 / 212.918, 5 min 128.142 / 194.833,
+# 3 min 139.206 / 221.077.
+START_STEP_MIN = 7
 
 # --- Tagesgang ----------------------------------------------------------------------------------
 
 # Für jede Stunde dieser Tage wird die 30-Minuten-Reichweite gerechnet, mit Starts alle
-# HOURLY_STEP_MIN Minuten. Die Stunden 0 bis 4 am Samstag sind die Nacht von Freitag auf Samstag.
+# START_STEP_MIN Minuten. Die Stunden 0 bis 4 am Samstag sind die Nacht von Freitag auf Samstag.
 PROFILE_DAYS = {
     "Dienstag": date(2026, 11, 24),
     "Samstag": date(2026, 11, 28),
     "Sonntag": date(2026, 11, 29),
 }
-HOURLY_STEP_MIN = 10
 
 # --- Ausgehviertel und junge Leute --------------------------------------------------------------
 

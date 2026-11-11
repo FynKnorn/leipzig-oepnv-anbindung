@@ -6,9 +6,11 @@ Reisezeit davon abhängt, wann man losgeht, wird im Zeitfenster alle config.STAR
 Minuten gestartet. Die "übliche" Reisezeit ist der Median über diese Starts: Ein Ziel gilt als
 in 30 Minuten erreichbar, wenn das bei mindestens der Hälfte der Startzeiten klappt.
 
-    python -m anbindung.reach      # Beispielkarte nach results/figures
+    python -m anbindung.reach             # Reichweite je Ortsteil: Tabelle, Karten, Rangliste
+    python -m anbindung.reach tagesgang   # dasselbe für jede Stunde von drei Tagen
 """
 
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -168,7 +170,7 @@ def hourly_reach(feed: Path, net: Network, day) -> pd.DataFrame:
     rings = egress_rings(net)
     on_foot = walkable(net).toarray()
     residents = net.cells["residents"].to_numpy(np.float64)
-    minutes = range(0, 60, config.HOURLY_STEP_MIN)
+    minutes = range(0, 60, config.START_STEP_MIN)
     columns = {}
     for hour in range(24):
         count = np.zeros(on_foot.shape, np.uint8)
@@ -181,7 +183,8 @@ def hourly_reach(feed: Path, net: Network, day) -> pd.DataFrame:
 
 def profile_results(feed: Path, net: Network, name: str) -> pd.DataFrame:
     """hourly_reach() für einen Tag aus config.PROFILE_DAYS, nur einmal je Fahrplanstand gerechnet."""
-    path = config.PROCESSED_DIR / f"tagesgang_{feed.parent.name}_{name.lower()}.parquet"
+    path = config.PROCESSED_DIR / (f"tagesgang_{feed.parent.name}_{name.lower()}"
+                                   f"_{config.START_STEP_MIN}min.parquet")
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
         hourly_reach(feed, net, config.PROFILE_DAYS[name]).to_parquet(path, compression="zstd")
@@ -223,7 +226,7 @@ def nearest_cell(net: Network, stop_name: str) -> int:
 def cell_results(feed: Path, net: Network) -> pd.DataFrame:
     """reachable_residents(), aber nur einmal je Fahrplanstand gerechnet (dauert einige Minuten)
     und danach aus data/processed gelesen."""
-    path = config.PROCESSED_DIR / f"reichweite_{feed.parent.name}.parquet"
+    path = config.PROCESSED_DIR / f"reichweite_{feed.parent.name}_{config.START_STEP_MIN}min.parquet"
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
         reachable_residents(feed, net).to_parquet(path, compression="zstd")
@@ -264,11 +267,6 @@ def main() -> None:
     city = reached.mul(net.cells["residents"], axis=0).sum() / net.cells["residents"].sum()
     print("Stadtweit im Schnitt erreichbar:", city.round().astype(int).to_dict())
 
-    city, per_district = profile_tables(feed, net)
-    city.to_csv(config.TABLES_DIR / "tagesgang_stadt.csv", index=False)
-    per_district.to_csv(config.TABLES_DIR / "tagesgang_ortsteile.csv", index=False)
-    print(plots.day_profile(city))
-
     stop_name, label = config.EXAMPLE_START
     origin = nearest_cell(net, stop_name)
     minutes = {window: usual_minutes(feed, net, np.array([origin]), window)[0]
@@ -279,5 +277,17 @@ def main() -> None:
         print(f"{label}, {window}: {plots.de(count)} Einwohner")
 
 
+def main_profile() -> None:
+    """Der Tagesgang (dauert beim ersten Mal rund eine Stunde)."""
+    from anbindung import plots
+
+    feed = gtfs.latest_feed()
+    city, per_district = profile_tables(feed, network(feed))
+    config.TABLES_DIR.mkdir(parents=True, exist_ok=True)
+    city.to_csv(config.TABLES_DIR / "tagesgang_stadt.csv", index=False)
+    per_district.to_csv(config.TABLES_DIR / "tagesgang_ortsteile.csv", index=False)
+    print(plots.day_profile(city))
+
+
 if __name__ == "__main__":
-    main()
+    main_profile() if "tagesgang" in sys.argv else main()

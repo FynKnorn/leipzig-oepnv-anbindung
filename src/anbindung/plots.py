@@ -506,8 +506,8 @@ def day_profile(city: pd.DataFrame) -> Path:
         f"{days[0]}s um {best} Uhr erreicht man {de(round(weekday['spontan'][best], -3))} Leipziger, "
         f"um {worst} Uhr {de(round(weekday['spontan'][worst], -3))}",
         "Einwohner in 30 Minuten Reichweite von Tür zu Tür, Durchschnitt über alle Leipziger, für "
-        f"jede Stunde des Tages (Starts alle {config.HOURLY_STEP_MIN} Minuten). Spontan: klappt bei "
-        "mehr als der Hälfte der Starts. Nach Fahrplan: klappt bei mindestens einem Start der Stunde.",
+        f"jede Stunde (Starts alle {config.START_STEP_MIN} Minuten). Spontan: klappt bei mehr als "
+        "der Hälfte der Starts. Nach Fahrplan: bei mindestens einem Start der Stunde.",
         0.03, 0.97, 80)
     for ax, day in zip(axes, days):
         part = city[city["tag"] == day]
@@ -518,7 +518,7 @@ def day_profile(city: pd.DataFrame) -> Path:
                 label="spontan losgehen")
         ax.set_title(day, loc="left", fontsize=10.5, fontweight="bold", pad=6)
         ax.set_xlim(0, 24)
-        ax.set_xticks(range(0, 25, 3), [f"{h} Uhr" for h in range(0, 25, 3)], fontsize=8)
+        ax.set_xticks(range(0, 24, 3), [f"{h} Uhr" for h in range(0, 24, 3)], fontsize=8)
         ax.set_ylim(0, None)
         ax.yaxis.grid(True, color=GRID, lw=0.6)
         ax.set_axisbelow(True)
