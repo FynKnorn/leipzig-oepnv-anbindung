@@ -11,8 +11,8 @@ Der Tag dient dabei als Vergleich.
 [![License: MIT](https://img.shields.io/badge/license-MIT-1baf7a)](LICENSE)
 
 > **Stand:** Umbau auf die Nacht als Kernfrage (November 2026). Fertig sind der Reisezeit-Rechner,
-> seine Prüfung an 15 Stichproben, der Heimweg aus den acht Ausgehvierteln und der Weg von Viertel
-> zu Viertel. Offen sind die Uhrzeit, ab der nichts mehr geht, durchgerechnete Verbesserungen und der Bericht.
+> seine Prüfung an 15 Stichproben, der Heimweg aus den acht Ausgehvierteln, der Weg von Viertel
+> zu Viertel und die Uhrzeit, ab der es zäh wird. Offen sind durchgerechnete Verbesserungen und der Bericht.
 > Unabhängiges Studienprojekt, nicht im Auftrag der Stadt, der LVB oder des MDV.
 
 <details>
@@ -38,7 +38,7 @@ it addresses the city of Leipzig.
 | 4 | Prüfung von Hand: Stichproben gegen die Fahrplanauskunft (`python -m anbindung.abgleich`) | fertig |
 | 5 | Heimweg vom Ausgehen: acht Ausgehviertel, verlorene Stunden ohne Fahrgastzählung (`python -m anbindung.heimweg`) | fertig |
 | 6 | Viertel zu Viertel: Freunde besuchen, Aufschlag der Nacht je Ortsteil-Paar, quer gegen durch die Mitte (`python -m anbindung.viertel`) | fertig |
-| 7 | Wann ist Schluss? Je Verbindung die Uhrzeit, ab der Bus und Bahn langsamer sind als Rad oder Fußweg (aus dem Tagesgang) | offen |
+| 7 | Wann ist Schluss? Je Weg die Uhrzeit, ab der er mehr als 10 Minuten länger dauert als am Tag, drei Nächte stündlich (`python -m anbindung.schluss`) | fertig |
 | 8 | Was wäre, wenn: einige Verbesserungen im Nachtnetz (dichterer Takt, Querlinie) mit geändertem Fahrplan durchgerechnet | offen |
 | 9 | Bericht als PDF für Laien und interaktive Karte | begonnen |
 
@@ -258,6 +258,30 @@ Die Paare stehen in [`results/tables/viertel_paare.csv`](results/tables/viertel_
 (sortiert nach verlorenen Stunden), die Werte je Ortsteil in
 [`results/tables/viertel_ortsteile.csv`](results/tables/viertel_ortsteile.csv).
 
+## Wann ist Schluss? Ab welcher Uhrzeit wird es zäh?
+
+![Kurve über den Abend: Anteil der Wege zu Freunden, die noch so schnell sind wie am Tag](results/figures/schluss_kurve.png)
+
+Dieselben Wege wie oben (Freunde besuchen) und beim Heimweg werden jede Stunde von 18 bis
+6 Uhr gerechnet, in den Nächten auf Mittwoch, Samstag und Sonntag, je spontan losgegangen
+(Median über die Starts in der Stunde). Ein Weg ist **zäh**, wenn er mehr als 10 Minuten länger
+dauert als am Samstagnachmittag. **Schluss** ist die erste Stunde ab 20 Uhr, in der er zäh ist.
+
+- **Am Wochenende ist um 23 Uhr Schluss für die Hälfte der Wege zu Freunden**, um Mitternacht
+  ist nur noch jeder vierte so schnell wie am Tag. Unter der Woche hält das Netz etwa eine
+  Stunde länger (um 23 Uhr noch 75 % gut).
+- **Die schlimmste Stunde** ist am Wochenende 3 Uhr (7 % der Wege noch gut). Unter der Woche
+  fährt um 1 und 2 Uhr fast nichts: Bei 51 % der Wege ist man dann zu Fuß genauso schnell.
+- **Morgens erholt sich das Netz unter der Woche um 4 Uhr**, am Sonntag erst langsam (5 Uhr: 63 %).
+- **Die Nächte auf Samstag und auf Sonntag verlaufen fast gleich.**
+- **Heimweg aus den Ausgehvierteln:** Am Wochenende ist für die Hälfte der Ziele um 0 Uhr
+  Schluss, an der Georg-Schwarz-Straße schon um 23 Uhr, an Gottschedstraße und Reichsstraße
+  (Zentrum) erst um 1 Uhr.
+
+Die Werte je Stunde stehen in [`results/tables/schluss_stunden.csv`](results/tables/schluss_stunden.csv),
+die Schluss-Uhrzeit je Ortsteil und Ausgehviertel in
+[`results/tables/schluss_startpunkte.csv`](results/tables/schluss_startpunkte.csv).
+
 ## Der Weg zur Haltestelle
 
 ![Drei Karten von Leipzig: Fußweg von jeder bewohnten Zelle zur nächsten Abfahrt, tagsüber, nachts und am Sonntag](results/figures/weg_zur_haltestelle.png)
@@ -368,6 +392,7 @@ python -m anbindung.reach             # Reichweite in 30 Minuten je Ortsteil (ru
 python -m anbindung.reach tagesgang   # Reichweite für jede Stunde (rund eine Stunde)
 python -m anbindung.heimweg           # Ausgehviertel und Heimweg bei Nacht
 python -m anbindung.viertel           # Viertel zu Viertel: Freunde besuchen (rund 2 Minuten)
+python -m anbindung.schluss           # Wann ist Schluss? (rund 8 Minuten beim ersten Mal)
 python -m anbindung.schaubilder       # vier Schaubilder für den Bericht
 python -m anbindung.report "/mnt/c/Users/PC/Desktop/Projekte/OEPNV-Anbindung/Bericht.pdf"   # Bericht als PDF (druckt mit Chrome unter Windows)
 pytest
@@ -393,7 +418,7 @@ Der Aufbau folgt [Cookiecutter Data Science](https://cookiecutter-data-science.d
 
 | Ordner | Inhalt |
 |---|---|
-| `src/anbindung/` | der Code als Python-Paket (`config.py` Einstellungen, `gtfs.py` Fahrplan, `places.py` Ortsteile und Einwohner, `walk.py` Fußwege, `access.py` Weg zur Haltestelle, `router.py` Reisezeit-Rechner, `reach.py` Reisezeit von Tür zu Tür und Reichweite, `nightlife.py` Ausgehviertel und junge Einwohner, `heimweg.py` Heimweg bei Nacht, `viertel.py` Viertel zu Viertel, `abgleich.py` Prüfung gegen die Fahrplanauskunft, `schaubilder.py` Schaubilder für den Bericht, `report.py` Bericht als PDF, `plots.py` Abbildungen) |
+| `src/anbindung/` | der Code als Python-Paket (`config.py` Einstellungen, `gtfs.py` Fahrplan, `places.py` Ortsteile und Einwohner, `walk.py` Fußwege, `access.py` Weg zur Haltestelle, `router.py` Reisezeit-Rechner, `reach.py` Reisezeit von Tür zu Tür und Reichweite, `nightlife.py` Ausgehviertel und junge Einwohner, `heimweg.py` Heimweg bei Nacht, `viertel.py` Viertel zu Viertel, `schluss.py` Wann ist Schluss, `abgleich.py` Prüfung gegen die Fahrplanauskunft, `schaubilder.py` Schaubilder für den Bericht, `report.py` Bericht als PDF, `plots.py` Abbildungen) |
 | `tests/` | Tests, laufen ohne Daten und ohne Internet |
 | `notebooks/` | Jupyter-Notebooks, eins pro Schritt |
 | `data/` | Daten (nicht im Repo) |

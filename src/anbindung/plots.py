@@ -639,3 +639,48 @@ def friends_map(districts: gpd.GeoDataFrame, table: pd.DataFrame, kinds: pd.Data
                   bbox_to_anchor=(0.03, 0.025))
     fig.text(0.03, 0.008, CREDIT, fontsize=7, color=MUTED)
     return save(fig, "viertel_freunde")
+
+
+def closing_curve(hours: pd.DataFrame, group: str = "Freunde") -> Path:
+    """Über den Abend: Welcher Anteil der Wege ist noch so schnell wie am Samstagnachmittag?"""
+    use_style()
+    data = hours[hours["gruppe"] == group]
+    weekend = data[data["nacht"] == "Samstag auf Sonntag"].set_index("stunde")
+    weekday = data[data["nacht"] == "Dienstag auf Mittwoch"].set_index("stunde")
+    half = int(weekend.index[weekend["anteil_noch_gut"] < 60].min())
+    worst = int(weekend["anteil_noch_gut"].idxmin())
+    walk_hour = int(weekday["anteil_wie_zu_fuss"].idxmax())
+    fig, ax = plt.subplots(figsize=(10, 7.0))
+    below = title_block(
+        fig, "Wann ist Schluss? · Freunde besuchen",
+        f"Ab {half % 24} Uhr wird es zäh: Um Mitternacht ist am Wochenende nur noch jeder "
+        f"{de(100 / weekend.at[24, 'anteil_noch_gut'])}. Weg zu Freunden so schnell wie am Tag",
+        "So liest man das Bild: Anteil der Wege von Ortsteil zu Ortsteil, die in dieser Stunde "
+        "höchstens 10 Minuten länger dauern als am Samstagnachmittag (spontan losgegangen). "
+        "Die Nacht auf Samstag verläuft fast genau wie die auf Sonntag.", width=70)
+    _tiles(fig, [(f"{half % 24} Uhr", "am Wochenende: Schluss für die Hälfte der Wege"),
+                 (f"{de(weekend.at[worst, 'anteil_noch_gut'])} %",
+                  f"der Wege noch gut um {worst % 24} Uhr, der schlimmsten Stunde"),
+                 (f"{de(weekday.at[walk_hour, 'anteil_wie_zu_fuss'])} %",
+                  f"unter der Woche um {walk_hour % 24} Uhr: zu Fuß genauso schnell")],
+           0.03, below - 0.03, 0.94)
+    fig.subplots_adjust(left=0.08, right=0.97, top=below - 0.16, bottom=0.12)
+    ax.axvspan(23.5, weekend.index.max() + 0.5, color="#e8eef8", lw=0, zorder=0)
+    for table, colour, label in [(weekday, BLUE, "Nacht auf Mittwoch"),
+                                 (weekend, ORANGE, "Nacht auf Sonntag")]:
+        ax.plot(table.index, table["anteil_noch_gut"], color=colour, lw=2.6, marker="o",
+                markersize=5, markeredgecolor=SURFACE, label=label, zorder=3)
+    ax.set_xticks(weekend.index, [str(h % 24) for h in weekend.index])
+    ax.set_xlim(weekend.index.min() - 0.5, weekend.index.max() + 0.5)
+    ax.set_ylim(0, 104)
+    ax.set_yticks([0, 25, 50, 75, 100], ["0 %", "25 %", "50 %", "75 %", "100 %"])
+    ax.set_xlabel("Uhrzeit (Start in dieser Stunde)", color=SECONDARY)
+    ax.yaxis.grid(True, color=GRID, lw=0.6)
+    ax.set_axisbelow(True)
+    ax.tick_params(length=0, labelcolor=SECONDARY)
+    for side in ("top", "right", "left"):
+        ax.spines[side].set_visible(False)
+    ax.spines["bottom"].set_color(AXIS)
+    ax.legend(loc="lower left", fontsize=9)
+    fig.text(0.03, 0.012, CREDIT, fontsize=7, color=MUTED)
+    return save(fig, "schluss_kurve")

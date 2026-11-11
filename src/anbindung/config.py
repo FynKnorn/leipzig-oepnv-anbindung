@@ -167,6 +167,21 @@ VISIT_CROSS_ANGLE_DEG = 60.0
 # Obergrenze der Reisezeit für die Paare (länger zählt als so lang und wird markiert)
 VISIT_BUDGET_MIN = 150
 
+# --- Wann ist Schluss? --------------------------------------------------------------------------
+
+# Je Nacht: der Abend, an dem sie beginnt; gerechnet wird stündlich von SCHLUSS_FIRST_HOUR bis
+# SCHLUSS_LAST_HOUR (Stunden nach Mitternacht des Abends, 29 = 5 Uhr am Morgen)
+SCHLUSS_NIGHTS = {
+    "Dienstag auf Mittwoch": date(2026, 11, 24),
+    "Freitag auf Samstag": date(2026, 11, 27),
+    "Samstag auf Sonntag": date(2026, 11, 28),
+}
+SCHLUSS_FIRST_HOUR, SCHLUSS_LAST_HOUR = 18, 29
+# Eine Verbindung ist "zäh", wenn sie so viele Minuten länger dauert als am Samstagnachmittag;
+# "Schluss" ist die erste Stunde ab SCHLUSS_FROM_HOUR, in der sie zäh ist
+SCHLUSS_EXTRA_MIN = 10.0
+SCHLUSS_FROM_HOUR = 20
+
 # Beispiel für die Karte in der README: Start am Halt mit diesem Namen (genauer: an der
 # bewohnten Zelle, die ihm am nächsten liegt)
 EXAMPLE_START = ("Leipzig, Lausen", "Lausen (Endstelle der Linie 1)")
