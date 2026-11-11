@@ -10,7 +10,7 @@ import matplotlib
 matplotlib.use("Agg")  # nur Dateien schreiben, kein Fenster öffnen
 import matplotlib.pyplot as plt
 import pandas as pd
-from matplotlib import font_manager, patheffects
+from matplotlib import colors, font_manager, patheffects
 from matplotlib.lines import Line2D
 from matplotlib.patches import FancyBboxPatch
 
