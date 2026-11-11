@@ -5,8 +5,13 @@ dependencies:
   - python=3.12
   - numpy
   - pandas
-  # On conda-forge, plain "matplotlib" also pulls in Qt (PySide6, LLVM, libclang; about 800 MB),
-  # which is only needed for desktop plot windows. PNGs and notebooks work without it.
-  - matplotlib-base
+  - pyarrow       # kompakte Parquet-Tabellen, schnelles Einlesen der Fahrplandateien
+  - geopandas     # Ortsteile und Haltestellen als Geodaten
+  - folium        # interaktive Karte (Leaflet in einer HTML-Datei)
+  - matplotlib-base  # "matplotlib" zieht Qt mit (~800 MB), für PNGs unnötig
+  - pytest
   - jupyterlab
-  - ipykernel   # lets VS Code/Jupyter find this environment as a kernel
+  - ipykernel     # damit VS Code/Jupyter die Umgebung als Kernel findet
+  - pip
+  - pip:
+      - -e .      # installiert src/anbindung editierbar (Codeänderungen wirken sofort)

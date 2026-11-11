@@ -1,0 +1,24 @@
+# Runs the tests on GitHub's servers after every push, in the same conda environment as on the
+# laptop (Miniforge, conda-forge only, built from environment.yml). The tests need no data and
+# no internet, so a fresh checkout is enough.
+name: tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:  # adds a "Run workflow" button in the Actions tab
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash -el {0}  # login shell, so the conda environment is active in every step
+    steps:
+      - uses: actions/checkout@v4
+      - uses: conda-incubator/setup-miniconda@v3
+        with:
+          miniforge-version: latest
+          environment-file: environment.yml
+          activate-environment: leipzig-oepnv-anbindung
+      - run: pytest
