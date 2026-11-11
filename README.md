@@ -1,29 +1,30 @@
 # leipzig-oepnv-anbindung
 
-*Wie gut ist welcher Leipziger Ortsteil mit Bus und Bahn angebunden?* Aus dem Soll-Fahrplan des
-MDV (LVB, S-Bahn, Regionalbus) wird für jeden der 63 Ortsteile berechnet, wie weit man in
-30 Minuten kommt: tagsüber, nachts und am Wochenende.
+*Wie kommt man in Leipzig nachts mit Bus und Bahn von einem Viertel ins andere?* Aus dem
+Soll-Fahrplan des MDV (LVB, S-Bahn, Regionalbus) wird berechnet, wie lange der Heimweg vom
+Ausgehen und der Weg zu Freunden in anderen Vierteln nachts dauert, ab wann Bus und Bahn
+langsamer werden als Rad oder Fußweg und welche Verbesserung im Nachtnetz am meisten bringt.
+Der Tag dient dabei als Vergleich.
 
 [![tests](https://github.com/FynKnorn/leipzig-oepnv-anbindung/actions/workflows/tests.yml/badge.svg)](https://github.com/FynKnorn/leipzig-oepnv-anbindung/actions/workflows/tests.yml)
 ![Python 3.12](https://img.shields.io/badge/python-3.12-2a78d6)
 [![License: MIT](https://img.shields.io/badge/license-MIT-1baf7a)](LICENSE)
 
-> **Stand:** Schritt 5 von 6 (November 2026). Die 30-Minuten-Reichweite ist für alle
-> 63 Ortsteile gerechnet, dazu ein Tagesgang über jede Stunde und der Heimweg aus den acht Ausgehvierteln bei
-> Nacht. Der Rechner ist an 15 Stichproben gegen die Fahrplanauskunft des MDV geprüft. Offen ist der Bericht. Unabhängiges
-> Studienprojekt, nicht im Auftrag der Stadt, der LVB oder des MDV.
+> **Stand:** Umbau auf die Nacht als Kernfrage (November 2026). Fertig sind der Reisezeit-Rechner,
+> seine Prüfung an 15 Stichproben, der Heimweg aus den acht Ausgehvierteln und der Weg von Viertel
+> zu Viertel. Offen sind die Uhrzeit, ab der nichts mehr geht, durchgerechnete Verbesserungen und der Bericht.
+> Unabhängiges Studienprojekt, nicht im Auftrag der Stadt, der LVB oder des MDV.
 
 <details>
 <summary>English summary</summary>
 
-How well is each of Leipzig's 63 districts connected by public transport? From the open GTFS
-timetable of the regional transport association (MDV) this project computes how far you get
-within 30 minutes door to door. A resident reaches 139,527 fellow residents on a weekday
-morning, 114,039 on a Sunday and 49,896 on a weekday night, which is what walking alone
-gives; the best district reaches 183 times as many people as the worst. A second analysis
-asks whether you get home at night from the city's eight nightlife quarters. 15 sample trips match the
-official journey planner to the minute. Still open: the report. The project is written in German
-because it addresses the city of Leipzig.
+How well do you get around Leipzig by bus and tram at night? From the open GTFS timetable of the
+regional transport association (MDV) this project computes door-to-door travel times between the
+city's districts at night and compares them with the daytime: the way home from the eight
+nightlife quarters, visiting friends in another district, the hour after which cycling or walking
+beats public transport, and which change to the night network would save the most time. 15 sample
+trips match the official journey planner to the minute. The project is written in German because
+it addresses the city of Leipzig.
 
 </details>
 
@@ -33,12 +34,16 @@ because it addresses the city of Leipzig.
 |---|---|---|
 | 1 | Fahrplandaten laden, lesen und prüfen (`python -m anbindung.gtfs`) | fertig |
 | 2 | Ortsteile, Einwohner und Startpunkte; Fußwege zu den Halten (`python -m anbindung.access`) | fertig |
-| 3 | Reisezeit-Rechner: Wohin kommt man von einem Punkt in 30 Minuten, mit Umsteigen? (`python -m anbindung.reach`) | fertig |
-| 4 | Kennzahlen je Ortsteil für die drei Zeitfenster, Karten und Rangliste (`python -m anbindung.reach`) | fertig |
-| 4a | Tagesgang: dieselbe Kennzahl für jede Stunde von Dienstag, Samstag und Sonntag (`python -m anbindung.reach tagesgang`) | fertig |
-| 4b | Ausgehviertel: Heimweg bei Nacht, Nachholbedarf ohne Fahrgastzählung (`python -m anbindung.heimweg`) | fertig |
-| 5 | Prüfung von Hand: Stichproben gegen die Fahrplanauskunft (`python -m anbindung.abgleich`) | fertig |
-| 6 | Bericht als PDF für Laien und interaktive Karte | offen |
+| 3 | Reisezeit-Rechner: Tür zu Tür mit Umsteigen, Tag und Nacht (`python -m anbindung.reach`) | fertig |
+| 4 | Prüfung von Hand: Stichproben gegen die Fahrplanauskunft (`python -m anbindung.abgleich`) | fertig |
+| 5 | Heimweg vom Ausgehen: acht Ausgehviertel, verlorene Stunden ohne Fahrgastzählung (`python -m anbindung.heimweg`) | fertig |
+| 6 | Viertel zu Viertel: Freunde besuchen, Aufschlag der Nacht je Ortsteil-Paar, quer gegen durch die Mitte (`python -m anbindung.viertel`) | fertig |
+| 7 | Wann ist Schluss? Je Verbindung die Uhrzeit, ab der Bus und Bahn langsamer sind als Rad oder Fußweg (aus dem Tagesgang) | offen |
+| 8 | Was wäre, wenn: einige Verbesserungen im Nachtnetz (dichterer Takt, Querlinie) mit geändertem Fahrplan durchgerechnet | offen |
+| 9 | Bericht als PDF für Laien und interaktive Karte | begonnen |
+
+Nebenergebnis: die 30-Minuten-Reichweite je Ortsteil, tagsüber und nachts (Karten und Tagesgang
+unten); sie zeigt, wie weit die Stadt nachts auseinanderrückt.
 
 ## Auf einen Blick: vier Schaubilder
 
@@ -219,6 +224,40 @@ Altersklassen geheim (kleine Werte); dort ist der Anteil des Ortsteils angesetzt
 den Lokalen arbeitet, kommt in der Rechnung nicht vor. Heimwege über 90 Minuten gehen mit
 90 Minuten ein. Rad und Fußweg sind aus der Luftlinie geschätzt.
 
+## Viertel zu Viertel: Kommt man nachts zu Freunden?
+
+![Karte der 63 Ortsteile: Wie viel länger dauert nachts der Weg zu Freunden in anderen Ortsteilen](results/figures/viertel_freunde.png)
+
+Für jedes Paar aus zwei Ortsteilen wird der Weg nachts am Wochenende (0 bis 4 Uhr, spontan
+losgegangen) und am Samstagnachmittag gerechnet. Start ist der Wohnschwerpunkt eines
+Ortsteils, also die bewohnte Zelle am Mittelpunkt seines Ausgehpotenzials. Ziel sind alle
+bewohnten Zellen des anderen Ortsteils, gewichtet nach ihrem Ausgehpotenzial. Paare in Gehweite
+(unter 25 Minuten) zählen nicht. Durchschnitte sind gewichtet mit den möglichen Freundespaaren,
+also Ausgehpotenzial hier mal Ausgehpotenzial dort. Paare, bei denen nachts mehr als ein
+Viertel des Ziels nicht in 150 Minuten ankommt, fehlen in den Durchschnitten (313 von 3.795,
+fast alle aus Seehausen, Althen-Kleinpösna und Hartmannsdorf-Knautnaundorf).
+
+| Lage des Paars | Paare | Samstagnachmittag | nachts spontan | Aufschlag | nachts nicht schneller als zu Fuß |
+|---|---:|---:|---:|---:|---:|
+| ein Ende höchstens 2 km vom Hauptbahnhof („Mitte“) | 856 | 33 min | 50 min | +17 min | 22 % |
+| beide auf derselben Stadtseite | 900 | 35 min | 52 min | +17 min | 58 % |
+| quer, mindestens 60° auseinander | 1.726 | 48 min | 71 min | +24 min | 7 % |
+
+- **Im Schnitt dauert der Weg zu Freunden nachts 20 Minuten länger:** 61 statt 41 Minuten.
+- **Am stärksten trifft es** Seehausen (+45 min), Plaußig-Portitz (+37) und den Südosten mit
+  Probstheida (+35), Meusdorf (+34) und Dölitz-Dösen (+31). Vom Zentrum aus sind es +11.
+- **Quer durch die Stadt verliert man die meisten Minuten, aber nicht mehr als die anderen im
+  Verhältnis.** Alle drei Arten werden nachts etwa 1,5-mal so lang. Die Vermutung, dass vor
+  allem Querverbindungen zusammenbrechen, bestätigt sich so nicht.
+- **Auf derselben Stadtseite ist man nachts bei 58 % der Paare nicht schneller als zu Fuß.**
+  Beispiel: Reudnitz-Thonberg → Connewitz dauert am Nachmittag 30 Minuten, nachts 54, zu Fuß 55.
+  Nach Fahrplan losgegangen sind es nachts 39; das meiste ist also Warten.
+- **Das Fahrrad ist nachts bei jedem Paar schneller** als Bus und Bahn (15 km/h angenommen).
+
+Die Paare stehen in [`results/tables/viertel_paare.csv`](results/tables/viertel_paare.csv)
+(sortiert nach verlorenen Stunden), die Werte je Ortsteil in
+[`results/tables/viertel_ortsteile.csv`](results/tables/viertel_ortsteile.csv).
+
 ## Der Weg zur Haltestelle
 
 ![Drei Karten von Leipzig: Fußweg von jeder bewohnten Zelle zur nächsten Abfahrt, tagsüber, nachts und am Sonntag](results/figures/weg_zur_haltestelle.png)
@@ -328,7 +367,9 @@ python -m anbindung.access            # Weg zur Haltestelle
 python -m anbindung.reach             # Reichweite in 30 Minuten je Ortsteil (rund 5 Minuten)
 python -m anbindung.reach tagesgang   # Reichweite für jede Stunde (rund eine Stunde)
 python -m anbindung.heimweg           # Ausgehviertel und Heimweg bei Nacht
+python -m anbindung.viertel           # Viertel zu Viertel: Freunde besuchen (rund 2 Minuten)
 python -m anbindung.schaubilder       # vier Schaubilder für den Bericht
+python -m anbindung.report "/mnt/c/Users/PC/Desktop/Projekte/OEPNV-Anbindung/Bericht.pdf"   # Bericht als PDF (druckt mit Chrome unter Windows)
 pytest
 ```
 
@@ -352,7 +393,7 @@ Der Aufbau folgt [Cookiecutter Data Science](https://cookiecutter-data-science.d
 
 | Ordner | Inhalt |
 |---|---|
-| `src/anbindung/` | der Code als Python-Paket (`config.py` Einstellungen, `gtfs.py` Fahrplan, `places.py` Ortsteile und Einwohner, `walk.py` Fußwege, `access.py` Weg zur Haltestelle, `router.py` Reisezeit-Rechner, `reach.py` Reisezeit von Tür zu Tür und Reichweite, `nightlife.py` Ausgehviertel und junge Einwohner, `heimweg.py` Heimweg bei Nacht, `abgleich.py` Prüfung gegen die Fahrplanauskunft, `schaubilder.py` Schaubilder für den Bericht, `plots.py` Abbildungen) |
+| `src/anbindung/` | der Code als Python-Paket (`config.py` Einstellungen, `gtfs.py` Fahrplan, `places.py` Ortsteile und Einwohner, `walk.py` Fußwege, `access.py` Weg zur Haltestelle, `router.py` Reisezeit-Rechner, `reach.py` Reisezeit von Tür zu Tür und Reichweite, `nightlife.py` Ausgehviertel und junge Einwohner, `heimweg.py` Heimweg bei Nacht, `viertel.py` Viertel zu Viertel, `abgleich.py` Prüfung gegen die Fahrplanauskunft, `schaubilder.py` Schaubilder für den Bericht, `report.py` Bericht als PDF, `plots.py` Abbildungen) |
 | `tests/` | Tests, laufen ohne Daten und ohne Internet |
 | `notebooks/` | Jupyter-Notebooks, eins pro Schritt |
 | `data/` | Daten (nicht im Repo) |

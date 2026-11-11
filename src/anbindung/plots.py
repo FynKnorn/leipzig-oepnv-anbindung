@@ -13,6 +13,7 @@ import pandas as pd
 from matplotlib import colors, font_manager, patheffects
 from matplotlib.lines import Line2D
 from matplotlib.patches import FancyBboxPatch
+from matplotlib.text import Text
 
 from anbindung import config
 from anbindung.access import share
@@ -75,8 +76,42 @@ def use_style() -> None:
     plt.rcParams.update(STYLE)
 
 
+# Für den gedruckten Bericht (anbindung.report) entstehen die Abbildungen ein zweites Mal: ohne
+# Kopf, Kacheln und Quellenzeile, weil die Seite sie selbst setzt, und mit größerer Schrift, weil
+# eine A4-Seite schmaler ist als der Bildschirm. Ist REPORT ein dict, sammelt es je Abbildung,
+# was weggelassen wurde; die Bilder gehen dann nach results/report/ (nicht im Repo).
+REPORT: dict | None = None
+REPORT_DIR = config.RESULTS_DIR / "report"
+REPORT_FONT_SCALE = {"breit": 1.3, "schmal": 1.45,  # breit: Abbildungen ab 12 Zoll Breite
+                     # dicht beschriftete Abbildungen vertragen weniger
+                     "heimweg_rangliste": 1.3, "tagesgang": 1.15, "heimweg_nachts": 1.15}
+CREDIT_BELOW = 0.02  # Quellenzeilen stehen ganz unten in der Abbildung (y unter diesem Anteil)
+
+
+def report_head(fig: plt.Figure) -> dict:
+    if not hasattr(fig, "report_head"):
+        fig.report_head = {"kacheln": []}
+    return fig.report_head
+
+
 def save(fig: plt.Figure, name: str) -> Path:
-    """Eine Abbildung nach results/figures/<name>.png schreiben."""
+    """Eine Abbildung nach results/figures/<name>.png schreiben (für den Bericht: siehe REPORT)."""
+    if REPORT is not None:
+        head = report_head(fig)
+        for text in list(fig.texts):
+            if text.get_position()[1] < CREDIT_BELOW and text.get_transform() == fig.transFigure:
+                head["quellen"] = " ".join(text.get_text().split())
+                text.remove()
+        width = "breit" if fig.get_size_inches()[0] >= 12 else "schmal"
+        scale = REPORT_FONT_SCALE.get(name, REPORT_FONT_SCALE[width])
+        for text in fig.findobj(Text):
+            text.set_fontsize(text.get_fontsize() * scale)
+        REPORT[name] = head
+        REPORT_DIR.mkdir(parents=True, exist_ok=True)
+        path = REPORT_DIR / f"{name}.png"
+        fig.savefig(path, pad_inches=0.05)
+        plt.close(fig)
+        return path
     config.FIGURES_DIR.mkdir(parents=True, exist_ok=True)
     path = config.FIGURES_DIR / f"{name}.png"
     fig.savefig(path)
@@ -91,17 +126,23 @@ def title_block(fig: plt.Figure, kicker: str, title: str, subtitle: str, x: floa
     Anteil der Abbildungshöhe, damit sich alles darunter danach richten kann."""
     line = 1 / 72 / fig.get_size_inches()[1]  # ein Punkt Schrifthöhe als Anteil der Abbildung
     head, body = textwrap.fill(title, width), textwrap.fill(subtitle, int(width * 1.5))
-    fig.text(x, top, kicker.upper(), fontsize=8.5, fontweight=600, color=BLUE, va="top")
+    draw = REPORT is None  # im Bericht bleibt der Platz frei und wird beim Speichern abgeschnitten
+    if not draw:
+        report_head(fig).update(dachzeile=kicker, titel=title, lesehilfe=subtitle)
+    fig.text(x, top, kicker.upper(), fontsize=8.5, fontweight=600, color=BLUE, va="top", visible=draw)
     y = top - 19 * line
-    fig.text(x, y, head, fontsize=17, fontweight="bold", va="top", linespacing=1.15)
+    fig.text(x, y, head, fontsize=17, fontweight="bold", va="top", linespacing=1.15, visible=draw)
     y -= (17 * 1.34 * (head.count("\n") + 1) + 6) * line
-    fig.text(x, y, body, fontsize=10, color=SECONDARY, va="top", linespacing=1.45)
+    fig.text(x, y, body, fontsize=10, color=SECONDARY, va="top", linespacing=1.45, visible=draw)
     return y - 10 * 1.45 * (body.count("\n") + 1) * line
 
 
 def _tiles(fig: plt.Figure, items: list[tuple[str, str]], x0: float, y: float, width: float,
            height: float = 0.085, gap: float = 0.014) -> None:
     """Eine Reihe Kacheln, jede eine große Zahl über einer kurzen Beschriftung."""
+    if REPORT is not None:
+        report_head(fig)["kacheln"] += [list(item) for item in items]
+        return
     each = (width - gap * (len(items) - 1)) / len(items)
     for k, (value, label) in enumerate(items):
         x = x0 + k * (each + gap)
@@ -478,7 +519,9 @@ def home_ranking(relations: pd.DataFrame, top: int = 15) -> Path:
         style = {"linewidths": 1.6} if marker == "|" else {"edgecolors": SURFACE, "linewidths": 0.6}
         ax.scatter(table[column], rows, s=size, color=colour, marker=marker, zorder=3, label=label,
                    **style)
-    ax.set_yticks(rows, [f"{short(r.ausgehviertel)} → {r.ortsteil}\nAusgehpotenzial {de(r.ausgehpotenzial)}"
+    # im Bericht einzeilig, damit die größere Schrift Platz hat (das Potenzial steht in der Tabelle)
+    second = "\nAusgehpotenzial {}" if REPORT is None else ""
+    ax.set_yticks(rows, [f"{short(r.ausgehviertel)} → {r.ortsteil}" + second.format(de(r.ausgehpotenzial))
                          for r in table.itertuples()], fontsize=8.5, linespacing=1.25)
     ax.set_xlim(0, 90)
     ax.set_ylim(-0.7, len(table) - 0.3)
@@ -536,3 +579,63 @@ def day_profile(city: pd.DataFrame) -> Path:
                fontsize=9)
     fig.text(0.03, 0.012, CREDIT, fontsize=7, color=MUTED)
     return save(fig, "tagesgang")
+
+
+# Aufschlag der Nacht auf den Weg zu Freunden in Minuten: Obergrenze, Farbe, Beschriftung
+FRIEND_CLASSES = [
+    (15, "#f6d3a8", "bis 15 Minuten länger"),
+    (20, "#f3b77a", "15 bis 20"),
+    (25, "#f09a4e", "20 bis 25"),
+    (30, "#d4692c", "25 bis 30"),
+    (float("inf"), "#a33a14", "über 30"),
+]
+FRIEND_DAY_LIMIT = 90  # Ortsteile, von denen man schon am Tag so lange braucht, sind grau
+
+
+def friends_map(districts: gpd.GeoDataFrame, table: pd.DataFrame, kinds: pd.DataFrame,
+                pairs: pd.DataFrame, labels: int = 6) -> Path:
+    """Je Ortsteil: Wie viel länger dauert nachts der Weg zu Freunden in anderen Ortsteilen?"""
+    use_style()
+    ok = pairs[~pairs["gedeckelt"]]
+    mean = lambda column: float(np.average(ok[column], weights=ok["freundespaare"]))
+    kind = kinds.set_index("art")
+    data = districts.merge(table, left_on="name", right_on="ortsteil", how="left")
+    remote = data["tag_min"] >= FRIEND_DAY_LIMIT
+    fig = plt.figure(figsize=(10, 10.6))
+    below = title_block(
+        fig, "Viertel zu Viertel · Freunde besuchen",
+        f"Nachts dauert der Weg zu Freunden im Schnitt {de(mean('aufschlag_nachts'))} Minuten "
+        "länger, am Stadtrand im Südosten und Norden über eine halbe Stunde",
+        "So liest man das Bild: Von jedem Ortsteil aus wird der Weg in alle anderen gerechnet, "
+        "nachts am Wochenende (spontan losgegangen) und am Samstagnachmittag. Die Farbe zeigt den "
+        "Unterschied im Schnitt, gewichtet danach, wie viele junge Leute an beiden Enden wohnen. "
+        "Ortsteile in Gehweite zählen nicht mit.", width=70)
+    _tiles(fig, [(f"+{de(mean('aufschlag_nachts'))} Min.",
+                  f"im Schnitt nachts: {de(mean('nacht_spontan_min'))} statt {de(mean('tag_min'))}"),
+                 (f"{de(kind.at['gleiche Seite', 'anteil_wie_zu_fuss'])} %",
+                  "auf derselben Stadtseite: nachts wie zu Fuß"),
+                 (f"+{de(kind.at['quer', 'aufschlag_nachts'])} Min.",
+                  f"quer durch die Stadt, +{de(kind.at['Mitte', 'aufschlag_nachts'])} durch die Mitte")],
+           0.03, below - 0.012, 0.94)
+    ax = fig.add_axes((0.02, 0.07, 0.96, below - 0.012 - 0.085 - 0.085))
+    _base_map(ax, districts, lines=False)
+    lower = -np.inf
+    for upper, colour, _ in FRIEND_CLASSES:
+        part = data[~remote & (data["aufschlag_nachts"] > lower) & (data["aufschlag_nachts"] <= upper)]
+        part.plot(ax=ax, color=colour, edgecolor=SURFACE, lw=0.6, zorder=2)
+        lower = upper
+    data[remote].plot(ax=ax, color=PANEL, edgecolor=SURFACE, hatch="////", lw=0.6, zorder=2)
+    for row in data[~remote].nlargest(labels, "aufschlag_nachts").itertuples():
+        point = row.geometry.representative_point()
+        ax.annotate(f"{row.name}\n+{de(row.aufschlag_nachts)} Min.", (point.x, point.y), ha="center",
+                    va="center", fontsize=8, fontweight=600, path_effects=HALO, zorder=6)
+    centre = data[data["name"] == "Zentrum"].iloc[0]
+    point = centre.geometry.representative_point()
+    ax.annotate(f"Zentrum\n+{de(centre.aufschlag_nachts)} Min.", (point.x, point.y), ha="center",
+                va="center", fontsize=8, fontweight=600, path_effects=HALO, zorder=6)
+    _class_legend(fig, FRIEND_CLASSES, "Weg zu Freunden nachts gegenüber dem Tag",
+                  extra=[FancyBboxPatch((0, 0), 1, 1, fc=PANEL, ec=AXIS, hatch="////",
+                                        label=f"schon am Tag über {FRIEND_DAY_LIMIT} Minuten")],
+                  bbox_to_anchor=(0.03, 0.025))
+    fig.text(0.03, 0.008, CREDIT, fontsize=7, color=MUTED)
+    return save(fig, "viertel_freunde")

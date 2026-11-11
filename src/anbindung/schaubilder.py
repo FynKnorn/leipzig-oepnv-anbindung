@@ -29,8 +29,8 @@ from matplotlib.patches import Circle, FancyBboxPatch, Rectangle  # noqa: E402
 DAY = {"card": "#f4f3ef", "city": "#fbfaf8", "ink": INK, "secondary": SECONDARY, "muted": MUTED,
        "grid": "#dedcd3", "blue": "#2a78d6", "orange": "#eb6834", "aqua": "#1baf7a",
        "soft_orange": "#f2a877"}
-NIGHT = {"card": "#1a1a19", "city": "#242422", "ink": "#f0efec", "secondary": "#c3c2b7",
-         "muted": "#898781", "grid": "#3a3a37", "blue": "#3987e5", "orange": "#d95926",
+NIGHT = {"card": "#33405a", "city": "#3d4b67", "ink": "#f4f5f8", "secondary": "#cdd3df",
+         "muted": "#9ea8ba", "grid": "#55627d", "blue": "#5aa0f0", "orange": "#d95926",
          "aqua": "#199e70", "soft_orange": "#f6c08a"}
 
 # Luftlinie zum Hauptbahnhof in km: Obergrenze, Farbe (auf hellem und dunklem Grund lesbar)
@@ -153,6 +153,10 @@ def time_map(data: pd.DataFrame) -> Path:
                 color=theme["ink"], va="top")
         ax.text(0.02, 0.93, when, transform=ax.transAxes, fontsize=8.5, color=theme["secondary"],
                 va="top")
+        if plots.REPORT is not None:  # im Bericht steht die Zahl als Kachel über dem Bild
+            plots.report_head(fig)["kacheln"].append(
+                [f"{de(within[column])} %", f"der Leipziger in 30 Minuten zu Hause: {title}"])
+            continue
         ax.text(0.98, 0.985, f"{de(within[column])} %", transform=ax.transAxes, fontsize=15,
                 fontweight=600, color=theme["ink"], va="top", ha="right")
         ax.text(0.98, 0.92, "der Leipziger in 30 Minuten", transform=ax.transAxes, fontsize=7.5,
@@ -210,6 +214,7 @@ def network_day_night(segments: dict[str, pd.DataFrame], districts: gpd.GeoDataF
     outline = districts.dissolve()
     minx, miny, maxx, maxy = outline.total_bounds
     panels = [(day, "Samstag, 14 bis 15 Uhr", DAY), (night, "Nacht auf Sonntag, 2 bis 3 Uhr", NIGHT)]
+    numbers: dict[str, list[str]] = {}  # Kennzahl -> Wert am Tag, Wert in der Nacht
     for k, (table, title, theme) in enumerate(panels):
         ax = _card(fig, (0.03 + k * 0.477, 0.085, 0.463, below - 0.10), theme)
         outline.plot(ax=ax, color=theme["city"], edgecolor=theme["grid"], lw=0.8, zorder=1)
@@ -232,10 +237,16 @@ def network_day_night(segments: dict[str, pd.DataFrame], districts: gpd.GeoDataF
         for j, (value, label) in enumerate([(table.attrs["trips"], "Fahrten in der Stunde"),
                                             (table.attrs["stations"], "Haltestellen bedient"),
                                             (int(table["trips"].max()), "Fahrten auf der stärksten Strecke")]):
+            numbers.setdefault(label, []).append(de(value))
+            if plots.REPORT is not None:  # im Bericht stehen die Zahlen als Kacheln über dem Bild
+                continue
             ax.text(0.03 + j * 0.27, 0.925, de(value), transform=ax.transAxes, fontsize=15,
                     fontweight=600, color=theme["ink"], va="top")
             ax.text(0.03 + j * 0.27, 0.878, label, transform=ax.transAxes, fontsize=7.5,
                     color=theme["secondary"], va="top")
+    if plots.REPORT is not None:
+        plots.report_head(fig)["kacheln"] += [[" → ".join(values), f"{label}, Tag → Nacht"]
+                                              for label, values in numbers.items()]
     handles = [Line2D([], [], color=BLUE, lw=line_width(n), solid_capstyle="round",
                       label=f"{n} Fahrten je Stunde") for n in (2, 10, 30, 60)]
     fig.legend(handles=handles, loc="lower left", bbox_to_anchor=(0.03, 0.028), ncol=4, fontsize=9,
@@ -319,6 +330,23 @@ def _bend(start: float, end: float) -> tuple[np.ndarray, np.ndarray]:
     return t, start + (end - start) * (3 * t**2 - 2 * t**3)
 
 
+def spread_labels(ranks: pd.Series, gap: float = 1.6) -> dict[int, float]:
+    """Wo Beschriftungen stehen, damit sich Namen auf benachbarten Plätzen nicht überdecken:
+    Platz -> Höhe, mit mindestens `gap` Plätzen Abstand. Eine enge Gruppe bleibt um ihre Mitte."""
+    places = sorted(int(rank) for rank in ranks)
+    heights = [float(place) for place in places]
+    start = 0
+    for k in range(1, len(places) + 1):
+        if k == len(places) or places[k] - places[k - 1] >= gap:
+            group = places[start:k]
+            middle = (group[0] + group[-1]) / 2
+            for j in range(len(group)):
+                heights[start + j] = middle + (j - (len(group) - 1) / 2) * max(
+                    gap, (group[-1] - group[0]) / max(len(group) - 1, 1))
+            start = k
+    return dict(zip(places, heights))
+
+
 def rank_slopes(table: pd.DataFrame, highlight: int = 5) -> Path:
     plots.use_style()
     losers = table.nsmallest(highlight, "wechsel")
@@ -340,16 +368,18 @@ def rank_slopes(table: pd.DataFrame, highlight: int = 5) -> Path:
     ax = fig.add_axes((0.30, 0.045, 0.40, bottom - 0.105))
     for row in table.itertuples():
         ax.plot(*_bend(row.rang_tag, row.rang_nacht), color="#dedcd3", lw=0.9, zorder=1)
+    marked = pd.concat([losers, winners])
+    left, right = spread_labels(marked["rang_tag"]), spread_labels(marked["rang_nacht"])
     for group, colour in ((losers, ORANGE), (winners, AQUA)):
         for row in group.itertuples():
             ax.plot(*_bend(row.rang_tag, row.rang_nacht), color=colour, lw=2.4, zorder=3,
                     solid_capstyle="round")
             ax.scatter([0, 1], [row.rang_tag, row.rang_nacht], s=42, color=colour,
                        edgecolors=SURFACE, linewidths=1.2, zorder=4)
-            ax.text(-0.045, row.rang_tag, f"{row.ortsteil}  {row.rang_tag}", ha="right", va="center",
-                    fontsize=8.5, color=INK)
-            ax.text(1.045, row.rang_nacht, f"{row.rang_nacht}  {row.ortsteil}", ha="left", va="center",
-                    fontsize=8.5, color=INK)
+            ax.text(-0.045, left[row.rang_tag], f"{row.ortsteil}  {row.rang_tag}", ha="right",
+                    va="center", fontsize=8.5, color=INK)
+            ax.text(1.045, right[row.rang_nacht], f"{row.rang_nacht}  {row.ortsteil}", ha="left",
+                    va="center", fontsize=8.5, color=INK)
     shown = set(losers["ortsteil"]) | set(winners["ortsteil"])
     for column, x, side in (("rang_tag", -0.045, "right"), ("rang_nacht", 1.045, "left")):
         ends = table.sort_values(column).iloc[[0, -1]]  # Platz 1 und der letzte Platz zur Orientierung

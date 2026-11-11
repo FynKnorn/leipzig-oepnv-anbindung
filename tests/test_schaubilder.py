@@ -47,3 +47,10 @@ def test_rank_change_compares_saturday_afternoon_with_the_night():
     assert table["rang_tag"].to_dict() == {"Zentrum": 1, "Nachtviertel": 2, "Rand": 3}
     assert table["wechsel"].to_dict() == {"Zentrum": -1, "Nachtviertel": 1, "Rand": 0}
 
+
+
+def test_spread_labels_keeps_lone_places_and_parts_neighbours():
+    heights = schaubilder.spread_labels(pd.Series([17, 19, 21, 22, 40]), gap=1.6)
+    assert heights[17] == 17 and heights[19] == 19 and heights[40] == 40
+    assert heights[22] - heights[21] == pytest.approx(1.6)
+    assert (heights[21] + heights[22]) / 2 == pytest.approx(21.5)  # die Gruppe bleibt um ihre Mitte

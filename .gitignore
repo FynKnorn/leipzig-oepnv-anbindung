@@ -21,3 +21,6 @@ __pycache__/
 Thumbs.db
 desktop.ini
 *:Zone.Identifier
+
+# Abbildungen ohne Kopf für den PDF-Bericht (python -m anbindung.report --abbildungen)
+results/report/

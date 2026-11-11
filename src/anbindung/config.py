@@ -158,6 +158,15 @@ BIKE_EXTRA_MIN = 3.0
 # keinen Nachtverkehr und kommen nicht in die Rangliste
 HOME_MIN_WALK_MIN = 25.0
 
+# --- Viertel zu Viertel (Freunde besuchen) ------------------------------------------------------
+
+# Ein Paar führt "durch die Mitte", wenn ein Ende höchstens so weit vom Hauptbahnhof liegt;
+# sonst "quer", wenn die Enden vom Hauptbahnhof aus mindestens so weit auseinanderliegen
+VISIT_CENTRE_RADIUS_M = 2000.0
+VISIT_CROSS_ANGLE_DEG = 60.0
+# Obergrenze der Reisezeit für die Paare (länger zählt als so lang und wird markiert)
+VISIT_BUDGET_MIN = 150
+
 # Beispiel für die Karte in der README: Start am Halt mit diesem Namen (genauer: an der
 # bewohnten Zelle, die ihm am nächsten liegt)
 EXAMPLE_START = ("Leipzig, Lausen", "Lausen (Endstelle der Linie 1)")
