@@ -13,7 +13,7 @@ Der Tag dient dabei als Vergleich.
 > **Stand:** fertig (November 2026). Reisezeit-Rechner, seine Prüfung an 15 Stichproben, der
 > Heimweg aus den acht Ausgehvierteln, der Weg von Viertel zu Viertel, die Uhrzeit, ab der es zäh
 > wird, durchgerechnete Maßnahmen im Nachtnetz, wer davon profitiert (nach Wohnort und Alter)
-> und ein Bericht als PDF (20 Seiten, mit Anhang aller 63 Ortsteile) für Laien.
+> und ein Bericht als PDF (19 Seiten, mit Anhang aller 63 Ortsteile) für Laien.
 > Unabhängiges Studienprojekt, nicht im Auftrag der Stadt, der LVB oder des MDV.
 
 <details>
@@ -41,7 +41,7 @@ it addresses the city of Leipzig.
 | 6 | Viertel zu Viertel: Freunde besuchen, Aufschlag der Nacht je Ortsteil-Paar, quer gegen durch die Mitte (`python -m anbindung.viertel`) | fertig |
 | 7 | Wann ist Schluss? Je Weg die Uhrzeit, ab der er mehr als 10 Minuten länger dauert als am Tag, drei Nächte stündlich (`python -m anbindung.schluss`) | fertig |
 | 8 | Was wäre, wenn: Nachtbusse alle 30 Minuten und 22 Tageslinien einzeln nachts weiter, mit geändertem Fahrplan durchgerechnet (`python -m anbindung.massnahmen`) | fertig |
-| 9 | Wer ist betroffen? Wohnort, Durchschnittsalter und Nutzen der Maßnahmen je Ortsteil (`python -m anbindung.menschen`); Bericht als PDF für Laien, 20 Seiten (`python -m anbindung.report <ziel.pdf>`) | fertig |
+| 9 | Wer ist betroffen? Wohnort, Durchschnittsalter und Nutzen der Maßnahmen je Ortsteil (`python -m anbindung.menschen`); Bericht als PDF für Laien, 19 Seiten (`python -m anbindung.report <ziel.pdf>`) | fertig |
 
 Nebenergebnis: die 30-Minuten-Reichweite je Ortsteil, tagsüber und nachts (Karten und Tagesgang
 unten); sie zeigt, wie weit die Stadt nachts auseinanderrückt.

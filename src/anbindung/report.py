@@ -102,7 +102,7 @@ h2.fig { font-size: 13pt; line-height: 1.2; margin: 5mm 0 1.5mm; }
 .side figure { margin: 0; }
 .home figure { margin: 4mm 16mm 0; }
 .need figure { margin: 4mm 18mm 0; }
-.method figure { margin: 3mm 16mm 0; }
+.method figure { margin: 3mm 0 0; }
 .friends figure { margin: 2mm 26mm 0; }
 .measures figure { margin: 3mm 14mm 0; }
 .stops figure { margin: 4mm 18mm 0; }
@@ -199,11 +199,10 @@ code { font: 500 7.6pt "Cascadia Mono", Consolas, monospace; background: var(--t
 
 # Schlüssel, Teil, Titel im Inhaltsverzeichnis, worum es geht
 CHAPTERS = [
-    ("overview", "Grundlagen", "Das Wichtigste auf einer Seite", "sieben Ergebnisse, sechs Begriffe"),
-    ("method", "Grundlagen", "So wird gemessen", "ein Heimweg von Tür zu Tür als Beispiel"),
     ("people", "Die Stadt und ihre Menschen", "Wohnort und Alter", "Leipzig in 3D, nach Durchschnittsalter"),
     ("quarters", "Die Stadt und ihre Menschen", "Acht Ausgehviertel", "wo die Lokale sind, wo junge Leute wohnen"),
     ("network", "Was nachts fährt", "Das Netz bei Tag und Nacht", "was vom Netz übrig bleibt"),
+    ("method", "Was nachts fährt", "Wie eine Reise gerechnet wird", "Tür zu Tür, spontan oder nach Fahrplan"),
     ("timemap", "Was nachts fährt", "Die Zeitkarte", "Leipzig, verzerrt nach der Reisezeit"),
     ("profile", "Was nachts fährt", "Der Tag in Stunden", "Reichweite in 30 Minuten, jede Stunde"),
     ("closing", "Was nachts fährt", "Wann ist Schluss?", "Stunde für Stunde durch drei Nächte"),
@@ -416,15 +415,14 @@ def cover_page(f: Facts, at: dict) -> str:
   Freunden, ab wann wird es zäh, und was brächte im Nachtnetz am meisten?</p>
   <div class="about">
     <p><b>Worum es geht.</b> Tagsüber ist Leipzig mit Bus und Bahn dicht verbunden, nachts
-    fahren meist nur die Nachtbusse, einmal in der Stunde. Der Bericht rechnet aus, was das für
-    die Wege heißt, die man nachts macht, mit dem Tag als Vergleich.</p>
+    fahren meist nur die Nachtbusse, einmal in der Stunde. Was heißt das für die Wege, die man
+    nachts macht?</p>
     <p><b>Woher die Zahlen kommen.</b> Aus dem Soll-Fahrplan des Mitteldeutschen
     Verkehrsverbunds, dem Zensus 2022 im 100-Meter-Raster und den Lokalen in OpenStreetMap.
     Alle Daten sind offen, der Rechenweg steht auf Seite {at["tech"]}.</p>
     <p><b>Was der Bericht nicht ist.</b> Ein unabhängiges Studienprojekt, nicht im Auftrag der
-    Stadt, der LVB oder des MDV. Er zählt keine Fahrgäste und kennt keine Verspätungen: Er
-    zeigt, was der Fahrplan verspricht. Was daraus folgt und was nicht, steht auf Seite
-    {at["limits"]}.</p>
+    Stadt, der LVB oder des MDV. Er zeigt, was der Fahrplan verspricht, ohne Fahrgastzahlen und
+    Verspätungen (Seite {at["limits"]}).</p>
   </div>
   <div class="toc"><h2>Inhalt</h2>{toc}</div>
   <div class="by"><b>Fyn Knorn</b> · Master Data Science, Universität Leipzig<br>
@@ -432,109 +430,29 @@ def cover_page(f: Facts, at: dict) -> str:
 </section>"""
 
 
-def overview_page(f: Facts, at: dict) -> str:
-    q = f.quarters
-    extra = q["mittel_nacht_spontan_min"] - q["mittel_tag_min"]
-    fine = q[q["anteil_nacht_geplant"] >= q["anteil_tag"] - 5]
-    day, night = f.friends_mean("tag_min"), f.friends_mean("nacht_spontan_min")
-    weekend, workday = "Samstag auf Sonntag", "Dienstag auf Mittwoch"
-    net, best = f.measures.iloc[0], f.best_line()
-    top = f.relations.iloc[0]
-    trips = f.heads["netz_tag_nacht"]["kacheln"][0][0].split(" → ")
-    nets = f.gain[f.gain["massnahme"].str.startswith("Nachtbusse")]
-    gain_top = list(nets.nlargest(3, "nutzen_anteil")["ortsteil"])
-    broad = f.broad_gain(4)
-    plan = pd.concat([f.relations[["rad_min", "nacht_geplant_min"]],
-                      f.pairs.loc[~f.pairs["gedeckelt"], ["rad_min", "nacht_geplant_min"]]])
-    bike_plan = (plan["rad_min"] < plan["nacht_geplant_min"]).mean()
-    tiles = _tiles([(f"{de(f.good('Freunde', weekend, 23))} %", "der Wege zu Freunden sind am Wochenende "
-                     "um 23 Uhr noch so schnell wie am Tag"),
-                    (f"+{de(night - day)} Min.", f"dauert der Weg zu Freunden nachts im Schnitt: "
-                     f"{de(night)} statt {de(day)}"),
-                    (f"{de(f.kinds.loc['gleiche Seite', 'anteil_wie_zu_fuss'])} %", "der Wege auf derselben "
-                     "Stadtseite sind nachts nicht schneller als zu Fuß"),
-                    (f"−{de(net['freunde_gespart_min'], 1)} Min.", "je Weg mit Nachtbussen alle 30 Minuten")],
-                   night=(0, 1, 2))
-    return _page(f, "overview", f"""
-  <h1>Das Wichtigste auf einer Seite</h1>
-  <p class="lead">Am Samstagnachmittag fahren in Leipzig in einer Stunde {trips[0]} Busse und
-  Bahnen, um 2 Uhr nachts {trips[1]}. Was heißt das für den Heimweg vom Ausgehen und den Weg zu
-  Freunden?</p>
-  {tiles}
-  <ol class="findings">
-    <li><div><b>Am Wochenende wird es ab 23 Uhr zäh.</b> Um 23 Uhr ist nur noch gut die Hälfte
-    der Wege zu Freunden so schnell wie am Samstagnachmittag, um Mitternacht jeder vierte, um
-    3 Uhr {de(f.good("Freunde", weekend, 27))} %. Unter der Woche hält das Netz etwa eine Stunde
-    länger, danach fährt fast nichts. (Seite {at["closing"]})</div></li>
-    <li><div><b>Der Weg zu Freunden dauert nachts im Schnitt {de(night - day)} Minuten
-    länger,</b> {de(night)} statt {de(day)}. Auf derselben Stadtseite ist man bei
-    {de(f.kinds.loc["gleiche Seite", "anteil_wie_zu_fuss"])} % der Wege zu Fuß genauso schnell.
-    (Seite {at["friends"]})</div></li>
-    <li><div><b>Aus den Ausgehvierteln dauert der Heimweg nachts {de(extra.min())} bis
-    {de(extra.max())} Minuten länger als am Tag,</b> wenn man spontan geht. Wer passend zur
-    Abfahrt geht, kommt aus {len(fine)} der 8 Viertel fast so gut heim wie am Tag.
-    (Seite {at["home"]})</div></li>
-    <li><div><b>Am meisten fehlt zwischen den Vierteln, nicht ins Zentrum.</b> An der Spitze
-    der Rangliste steht {_short(top["ausgehviertel"])} → {top["ortsteil"]}:
-    {de(top["nacht_spontan_min"])} Minuten in der Nacht, {de(top["tag_min"])} am Tag. (Seite
-    {at["need"]})</div></li>
-    <li><div><b>Das Rad schlägt den Nachtbus,</b> wenn man spontan losgeht, auf jedem Weg. Selbst
-    wer passend zur Abfahrt geht, ist auf {de(100 * bike_plan)} % der Wege mit dem Rad schneller.
-    (Seite {at["race"]})</div></li>
-    <li><div><b>Die Zeit kostet das Warten, nicht die Fahrt.</b> Nachtbusse alle 30 statt alle
-    60 Minuten machen jeden Weg zu Freunden im Schnitt {de(net["freunde_gespart_min"], 1)}
-    Minuten kürzer. Je eingesetzter Fahrzeugstunde bringt {_line(best["massnahme"])} am meisten,
-    wenn er nachts weiterfährt. (Seite {at["measures"]})</div></li>
-    <li><div><b>Nachtbusse alle 30 Minuten helfen fast der ganzen Stadt:</b> {de(broad)} % der
-    Leipziger gewinnen mindestens 4 Minuten je Weg. Nach Menschen liegen
-    {", ".join(gain_top)} vorn. (Seite {at["gain"]})</div></li>
-  </ol>
-  <div class="block"><h2>Sechs Begriffe, die immer wieder vorkommen</h2>
-  <div class="terms">
-    <div><b>Von Tür zu Tür.</b> Eine Reise beginnt und endet an der Haustür: Fußweg zum Halt,
-    Warten, Fahren, Umsteigen, Fußweg zum Ziel.</div>
-    <div><b>Spontan.</b> Man geht los, wann man will, ohne auf den Fahrplan zu schauen. Gezählt
-    wird die übliche Reisezeit über alle Startzeiten.</div>
-    <div><b>Nach Fahrplan.</b> Man schaut vorher nach und geht passend zur besten Abfahrt der
-    Stunde. Das Warten im Lokal oder in der Wohnung zählt nicht.</div>
-    <div><b>Zäh.</b> Ein Weg ist zäh, wenn er mehr als {de(config.SCHLUSS_EXTRA_MIN)} Minuten
-    länger dauert als am Samstagnachmittag. Schluss ist die Stunde, ab der er zäh ist.</div>
-    <div><b>Ausgehpotenzial.</b> Die Einwohner eines Ortes, nach Alter gewichtet: Jüngere
-    zählen mehr, weil sie öfter nachts unterwegs sind. Eine Annahme, keine Messung.</div>
-    <div><b>Verlorene Stunden.</b> Wie viel länger ein Weg nachts dauert als am Tag, mal die
-    Menschen, die ihn machen könnten. Zeigt, wo der Nachholbedarf am größten ist.</div>
-  </div></div>""", at)
-
-
 def method_page(f: Facts, at: dict) -> str:
-    nights = " und ".join(f"auf {plots.WEEKDAYS[day.weekday()]}" for day, *_ in config.HOME_NIGHTS)
     return _page(f, "method", f"""
   {_figure(f, "heimweg_beispiel")}
   <div class="cols">
-    <h3>Eine Reise, wie man sie wirklich macht</h3>
-    <p>Gerechnet wird von Tür zu Tür: zu Fuß zur Haltestelle, warten, fahren, wenn nötig
-    umsteigen, zu Fuß zum Ziel. Ist Laufen schneller als jede Verbindung, läuft man ganz. Das
-    Bild zeigt das für einen Heimweg aus dem Ausgehviertel an der Karl-Liebknecht-Straße.</p>
-    <h3>Startpunkte und Ziele</h3>
-    <p>Die Stadt ist in Felder von 100 mal 100 Metern geteilt; in {de(STAND["zellen"])} davon
-    wohnen laut Zensus 2022 zusammen {de(f.population)} Menschen. Gestartet wird in den acht
-    Ausgehvierteln (Heimweg) und in jedem der 63 Ortsteile (zu Freunden).</p>
-    <h3>Welche Nächte</h3>
-    <p>Die Nächte {nights}, jeweils 0 bis 4 Uhr, verglichen mit dem Samstagnachmittag (14 bis
-    16 Uhr). Wann Schluss ist, wird stündlich von 18 bis 6 Uhr gerechnet, auch in der Nacht
-    auf Mittwoch. Die Woche vom 23. bis 29.11.2026 hat keine Ferien und Feiertage.</p>
-    <h3 class="next">Wann man losgeht, entscheidet mit</h3>
+    <h3>Von Tür zu Tür</h3>
+    <p>Jede Reisezeit in diesem Bericht beginnt und endet an der Haustür: zu Fuß zur
+    Haltestelle, warten, fahren, wenn nötig umsteigen, zu Fuß zum Ziel. Ist Laufen schneller als
+    jede Verbindung, läuft man ganz. Das Bild zeigt das für den Heimweg aus dem Ausgehviertel an
+    der Karl-Liebknecht-Straße in die ganze Stadt.</p>
+    <h3>Wohin gerechnet wird</h3>
+    <p>Ziel ist jedes der {de(STAND["zellen"])} bewohnten 100-m-Felder des Zensus 2022
+    (Seite {at["people"]}). Gezählt wird vom Fahrplan, nicht von Fahrgästen: Der Bericht zeigt,
+    was der Fahrplan verspricht.</p>
+    <h3 class="next">Spontan oder nach Fahrplan</h3>
     <p>Wer den Bus gerade verpasst, wartet nachts eine Stunde. Deshalb startet die Rechnung alle
-    {config.START_STEP_MIN} Minuten neu. „Spontan“ ist die übliche Reisezeit über alle diese
-    Starts (der Median), „nach Fahrplan“ die beste Verbindung der Stunde. Am Tag liegen beide
-    nah beieinander, nachts weit auseinander, wie das Bild zeigt.</p>
-    <h3>Fußwege und Rad</h3>
+    {config.START_STEP_MIN} Minuten neu. <b>Spontan</b> ist die übliche Reisezeit über alle diese
+    Starts (der Median): Man geht los, wann man will. <b>Nach Fahrplan</b> ist die beste
+    Verbindung der Stunde: Man schaut vorher nach, das Warten im Lokal zählt nicht. Am Tag liegen
+    beide nah beieinander, nachts weit auseinander, wie die rechten beiden Karten zeigen.</p>
+    <h3>Fußwege</h3>
     <p>Gehzeiten sind aus der Luftlinie geschätzt: {de(config.WALK_SPEED_M_PER_MIN * 0.06, 1)} km/h
-    und {de(100 * (config.WALK_DETOUR - 1))} % Umweg, weil niemand quer durch Häuser läuft. Das Rad
-    fährt denselben Umweg mit {de(config.BIKE_SPEED_M_PER_MIN * 0.06)} km/h, plus
-    {de(config.BIKE_EXTRA_MIN)} Minuten zum Auf- und Abschließen.</p>
-    <p>Wege in Ortsteile mit vielen jungen Leuten zählen mehr: Dafür steht das
-    Ausgehpotenzial (Seite {at["quarters"]}).</p>
+    und {de(100 * (config.WALK_DETOUR - 1))} % Umweg, weil niemand quer durch Häuser läuft. Zur
+    Haltestelle geht niemand länger als {de(config.MAX_WALK_MIN)} Minuten.</p>
   </div>
   <div class="block"><h2>Eine Reise in ihren Teilen</h2></div>
   <div class="trip">
@@ -562,9 +480,10 @@ def people_page(f: Facts, at: dict) -> str:
   {_figure(f, "skyline_alter")}
   <div class="cols" style="margin-top: 3mm">
     <h3>Was das Bild zeigt</h3>
-    <p>Die Stadt als Säulen: Wo viele Menschen wohnen, steht eine hohe Säule. Die Farbe ist das
-    Durchschnittsalter, das der Zensus 2022 für jedes 100-m-Feld nennt; je Säule und je Ortsteil
-    ist es mit den Einwohnern gewichtet.</p>
+    <p>Die Stadt als Säulen: Wo viele Menschen wohnen, steht eine hohe Säule. Grundlage ist der
+    Zensus 2022, der Leipzig in Felder von 100 mal 100 Metern teilt: In {de(STAND["zellen"])}
+    davon wohnen zusammen {de(f.population)} Menschen. Die Farbe ist das Durchschnittsalter, das
+    der Zensus für jedes Feld nennt, je Säule und Ortsteil mit den Einwohnern gewichtet.</p>
     <p>In den {len(centre)} Ortsteilen mit einem Durchschnitt unter 37 Jahren wohnen
     {share(centre)} % der Leipziger. Sie liegen fast alle in einem Ring um die Innenstadt.</p>
     <h3 class="next">Was daraus folgt</h3>
@@ -947,6 +866,9 @@ def race_page(f: Facts, at: dict) -> str:
       <p>Vier Heimwege aus den Ausgehvierteln in der Nacht am Wochenende. Auf jedem treten vier
       Arten an, nach Hause zu kommen: Fahrrad, Nachtbus nach Fahrplan, Nachtbus spontan und zu
       Fuß. Je kürzer der Balken, desto früher ist man zu Hause.</p>
+      <p>Das Rad fährt mit {de(config.BIKE_SPEED_M_PER_MIN * 0.06)} km/h denselben Umweg wie der
+      Fußweg ({de(config.WALK_SPEED_M_PER_MIN * 0.06, 1)} km/h), plus
+      {de(config.BIKE_EXTRA_MIN)} Minuten zum Auf- und Abschließen.</p>
       <h3>Was daraus folgt</h3>
       <ul>
         <li><b>Das Rad gewinnt jedes Rennen.</b></li>
@@ -964,7 +886,7 @@ def race_page(f: Facts, at: dict) -> str:
   gleiche Reihenfolge, 0 heißt kein Zusammenhang.</p>
   {_table(["Gewichtung", "Gewicht je Altersklasse", "Platz 1", "Rangkorrelation zur Hauptrechnung",
            "gleiche unter den ersten 15"], rows, text_columns=3)}
-  <p class="small">Altersklassen in dieser Reihenfolge: {" · ".join(config.AGE_GROUPS.values())} Jahre.
+  <p class="small">Altersklassen in dieser Reihenfolge: 18 bis 29 · 30 bis 49 · 50 bis 64 · ab 65 Jahre.
   Ein Gewicht von 0,5 heißt: Zwei Menschen dieser Klasse zählen wie einer.</p>
   <p class="text"><b>Ergebnis:</b> Die Reihenfolge im Ganzen bleibt fast gleich, an der Spitze
   wechseln einzelne Plätze. Die Aussage „zwischen den Vierteln fehlt es am meisten“ hängt also
@@ -1214,7 +1136,7 @@ def tech_page(f: Facts, at: dict) -> str:
   MDV. Schrift: Inter (SIL Open Font License).</p>""", at)
 
 
-BUILDERS = {"overview": overview_page, "method": method_page, "network": network_page,
+BUILDERS = {"method": method_page, "network": network_page,
             "timemap": timemap_page, "closing": closing_page, "quarters": quarters_page,
             "home": home_page, "need": need_page, "race": race_page, "friends": friends_page,
             "measures": measures_page, "people": people_page, "ages": ages_page,
