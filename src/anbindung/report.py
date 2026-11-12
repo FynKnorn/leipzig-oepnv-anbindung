@@ -24,7 +24,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from anbindung import config, gtfs, heimweg, nightlife, places, plots, reach, schaubilder, viertel
+from anbindung import config, gtfs, heimweg, menschen, nightlife, places, plots, reach, schaubilder, viertel
 from anbindung.plots import de
 
 CHROME = "/mnt/c/Program Files/Google/Chrome/Application/chrome.exe"
@@ -138,6 +138,12 @@ th.num { white-space: normal; }
 .pill.offen { background: var(--tile); color: var(--secondary); }
 .check table { font-size: 7.7pt; }
 .check td { padding: 1.3mm 1.2mm 1.2mm; }
+.ages.halves { display: grid; grid-template-columns: 1fr 1fr; gap: 0 7mm; }
+.ages table { font-size: 7.2pt; margin: 1mm 0 2mm; }
+.ages td { padding: 1.05mm 1mm 1mm; }
+.ages td:first-child, .gain td:first-child { white-space: nowrap; }
+.ages th { padding: 0 1mm 1.2mm; }
+.gain table { margin: 2mm 0 1mm; }
 .check th { padding: 0 1.2mm 1.5mm; }
 .check td:nth-child(-n+3) { white-space: nowrap; }
 .check .tiles { margin: 3mm 0; }
@@ -167,18 +173,18 @@ code { font: 500 7.6pt "Cascadia Mono", Consolas, monospace; background: var(--t
 .block > h2 { padding-bottom: 2mm; border-bottom: .5mm solid var(--ink); margin-bottom: 0; }
 
 .cover { padding-top: 16mm; }
-.cover .bar { display: flex; gap: 1.5mm; margin: 8mm 0 7mm; }
+.cover .bar { display: flex; gap: 1.5mm; margin: 6mm 0 6mm; }
 .cover .bar span { height: 2.2mm; flex: 1; border-radius: 1mm; }
 .cover h1 { font-size: 36pt; line-height: 1.05; margin: 0 0 5mm; max-width: 160mm; }
 .cover .subtitle { font-size: 12.5pt; line-height: 1.45; color: var(--secondary);
                    max-width: 165mm; margin: 0 0 7mm; }
 .cover .about { column-count: 3; column-gap: 7mm; font-size: 8.4pt; line-height: 1.55; }
 .cover .about p { break-inside: avoid; margin: 0; }
-.toc { margin-top: 7mm; }
+.toc { margin-top: 5mm; }
 .toc > h2 { padding-bottom: 2.5mm; border-bottom: .5mm solid var(--ink); margin: 0; }
 .toc .halves { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10mm; }
-.toc h3 { margin: 4.5mm 0 1.8mm; }
-.toc .entry { display: grid; grid-template-columns: 9mm 1fr; padding: 1.25mm 0 1.2mm;
+.toc h3 { margin: 3.2mm 0 1.4mm; }
+.toc .entry { display: grid; grid-template-columns: 9mm 1fr; padding: .8mm 0 .75mm;
               border-top: .25mm solid var(--line); line-height: 1.35; }
 .toc .p { font: 600 9pt/1.35 Inter; color: var(--muted); font-variant-numeric: tabular-nums; }
 .toc .name { font-size: 9.2pt; font-weight: 500; }
@@ -192,7 +198,7 @@ code { font: 500 7.6pt "Cascadia Mono", Consolas, monospace; background: var(--t
 
 # Schlüssel, Teil, Titel im Inhaltsverzeichnis, worum es geht
 CHAPTERS = [
-    ("overview", "Grundlagen", "Das Wichtigste auf einer Seite", "sechs Ergebnisse, sechs Begriffe"),
+    ("overview", "Grundlagen", "Das Wichtigste auf einer Seite", "sieben Ergebnisse, sechs Begriffe"),
     ("method", "Grundlagen", "So wird gemessen", "ein Heimweg von Tür zu Tür als Beispiel"),
     ("network", "Was nachts fährt", "Das Netz bei Tag und Nacht", "was vom Netz übrig bleibt"),
     ("timemap", "Was nachts fährt", "Die Zeitkarte", "Leipzig, verzerrt nach der Reisezeit"),
@@ -203,6 +209,9 @@ CHAPTERS = [
     ("race", "Heimweg vom Ausgehen", "Bus, Rad oder zu Fuß", "vier Heimwege im Rennen, Gegenprobe"),
     ("friends", "Zu Freunden", "Von Viertel zu Viertel", "wie lange der Weg zu Freunden dauert"),
     ("measures", "Was helfen würde", "Maßnahmen im Nachtnetz", "durchgerechnet mit geändertem Fahrplan"),
+    ("people", "Wer betroffen ist", "Wohnort und Alter", "Leipzig in 3D, nach Durchschnittsalter"),
+    ("ages", "Wer betroffen ist", "Alle 63 Ortsteile nach Alter", "Durchschnittsalter und Nacht in Zahlen"),
+    ("gain", "Wer betroffen ist", "Wo die meisten profitieren", "Nutzen der Maßnahmen nach Menschen"),
     ("profile", "Zum Vergleich: der ganze Tag", "Der Tag in Stunden", "Reichweite in 30 Minuten, jede Stunde"),
     ("ranks", "Zum Vergleich: der ganze Tag", "Wer nachts gewinnt und verliert", "Platz am Tag gegen Platz in der Nacht"),
     ("check", "Einordnung", "Prüfung von Hand", "15 Stichproben gegen die Fahrplanauskunft"),
@@ -244,6 +253,7 @@ FIGURES = {
     "tagesgang": lambda: plots.day_profile(pd.read_csv(config.TABLES_DIR / "tagesgang_stadt.csv")),
     "viertel": _friends,
     "schluss": lambda: plots.closing_curve(pd.read_csv(config.TABLES_DIR / "schluss_stunden.csv")),
+    "menschen": menschen.main,
     "massnahmen": lambda: plots.measures_chart(pd.read_csv(config.TABLES_DIR / "massnahmen.csv"), top=6),
 }
 
@@ -335,6 +345,8 @@ class Facts:
         self.hourly = pd.read_csv(tables / "schluss_stunden.csv")
         self.ends = pd.read_csv(tables / "schluss_startpunkte.csv")
         self.measures = pd.read_csv(tables / "massnahmen.csv")
+        self.ages = pd.read_csv(tables / "alter_ortsteile.csv")
+        self.gain = pd.read_csv(tables / "massnahmen_ortsteile.csv")
         self.check = pd.read_csv(ABGLEICH_FILE, dtype=str) if ABGLEICH_FILE.exists() else None
         self.heads = json.loads(HEADS_FILE.read_text(encoding="utf-8"))
         self.population = int(self.reach["einwohner"].sum())
@@ -380,7 +392,7 @@ def _page(f: Facts, key: str, body: str, at: dict) -> str:
 def cover_page(f: Facts, at: dict) -> str:
     parts = list(dict.fromkeys(part for _, part, _, _ in CHAPTERS))
     halves = ""
-    for group in (parts[:3], parts[3:]):
+    for group in (parts[:4], parts[4:]):
         halves += "<div>"
         for part in group:
             halves += f"<h3>{part}</h3>" + "".join(
@@ -423,6 +435,8 @@ def overview_page(f: Facts, at: dict) -> str:
     net, best = f.measures.iloc[0], f.best_line()
     top = f.relations.iloc[0]
     trips = f.heads["netz_tag_nacht"]["kacheln"][0][0].split(" → ")
+    nets = f.gain[f.gain["massnahme"].str.startswith("Nachtbusse")]
+    gain_top = list(nets.nlargest(3, "nutzen_anteil")["ortsteil"])
     tiles = _tiles([(f"{de(f.good('Freunde', weekend, 23))} %", "der Wege zu Freunden sind am Wochenende "
                      "um 23 Uhr noch so schnell wie am Tag"),
                     (f"+{de(night - day)} Min.", f"dauert der Weg zu Freunden nachts im Schnitt: "
@@ -460,6 +474,8 @@ def overview_page(f: Facts, at: dict) -> str:
     60 Minuten machen jeden Weg zu Freunden im Schnitt {de(net["freunde_gespart_min"], 1)}
     Minuten kürzer. Je eingesetzter Fahrzeugstunde bringt {_line(best["massnahme"])} am meisten,
     wenn er nachts weiterfährt. (Seite {at["measures"]})</div></li>
+    <li><div><b>Am meisten Menschen profitieren in den dichten, jungen Vierteln um die Mitte,</b>
+    vorn {", ".join(gain_top)}. (Seite {at["gain"]})</div></li>
   </ol>
   <div class="block"><h2>Sechs Begriffe, die immer wieder vorkommen</h2>
   <div class="terms">
@@ -519,6 +535,94 @@ def method_page(f: Facts, at: dict) -> str:
   </div>
   <p class="text">Alle Teile zusammen sind die Reisezeit von Tür zu Tür. Das Warten gehört dazu:
   Es ist der Teil, der sich zwischen Tag und Nacht am stärksten ändert.</p>""", at)
+
+
+def people_page(f: Facts, at: dict) -> str:
+    a = f.ages
+    by_age = menschen.night_extra_by_age(a)
+    ok = a.dropna(subset=["aufschlag_nachts_min"])
+    rho = ok["durchschnittsalter"].corr(ok["aufschlag_nachts_min"], method="spearman")
+    big = a[a["einwohner"] >= 3000].sort_values("durchschnittsalter")
+    young, old = big.head(5), big.tail(5)
+    share = lambda frame: de(100 * frame["einwohner"].sum() / a["einwohner"].sum())  # noqa: E731
+    centre = a[a["durchschnittsalter"] < 37]
+    return _page(f, "people", f"""
+  {_figure(f, "skyline_alter")}
+  <div class="cols" style="margin-top: 3mm">
+    <h3>Was das Bild zeigt</h3>
+    <p>Die Stadt als Säulen: Wo viele Menschen wohnen, steht eine hohe Säule. Die Farbe ist das
+    Durchschnittsalter, das der Zensus 2022 für jedes 100-m-Feld nennt; je Säule und je Ortsteil
+    ist es mit den Einwohnern gewichtet.</p>
+    <p>In den {len(centre)} Ortsteilen mit einem Durchschnitt unter 37 Jahren wohnen
+    {share(centre)} % der Leipziger. Sie liegen fast alle in einem Ring um die Innenstadt.</p>
+    <h3 class="next">Was daraus folgt</h3>
+    <ul>
+      <li><b>Jung und dicht gehören zusammen.</b> Die jüngsten Ortsteile
+      ({", ".join(young["ortsteil"])}) sind auch die dicht bewohnten; die ältesten
+      ({", ".join(old["ortsteil"])}) liegen in Plattenbau- und Siedlungsgebieten am Rand.</li>
+      <li><b>Die Nacht trifft Ältere etwas stärker.</b> Im Schnitt über die Menschen jeder
+      Altersklasse dauert der Weg zu Freunden nachts für 18- bis 29-Jährige
+      {de(by_age["18 bis 29"], 1)} Minuten länger als am Tag, für Menschen ab 65
+      {de(by_age["65 und älter"], 1)}. Je älter ein Ortsteil, desto größer meist der Aufschlag
+      (Rangkorrelation {de(rho, 2)}).</li>
+      <li><b>Für die Nacht zählt die Mitte doppelt:</b> Dort wohnen die meisten jungen
+      Menschen und dort liegen die Ausgehviertel (Seite {at["quarters"]}).</li>
+    </ul>
+  </div>""", at)
+
+
+def ages_page(f: Facts, at: dict) -> str:
+    a = f.ages.sort_values("durchschnittsalter").reset_index(drop=True)
+    city = (a["durchschnittsalter"] * a["einwohner"]).sum() / a["einwohner"].sum()
+    extra = lambda value: "–" if pd.isna(value) else f"+{de(value)}"  # noqa: E731
+    rows = [[f"{i + 1}. {r.ortsteil}", de(r.durchschnittsalter, 1), de(r.anteil_a18bis29),
+             de(r.anteil_a65undaelter), extra(r.aufschlag_nachts_min)]
+            for i, r in enumerate(a.itertuples())]
+    head = ["Ortsteil", "Ø Alter", "18–29 %", "ab 65 %", "nachts Min."]
+    half = (len(rows) + 1) // 2
+    return _page(f, "ages", f"""
+  <h1>Alle 63 Ortsteile nach Alter</h1>
+  <p class="lead">Vom jüngsten zum ältesten Ortsteil: Durchschnittsalter (Zensus 2022), Anteil
+  der 18- bis 29-Jährigen und der Menschen ab 65 und der Aufschlag der Nacht auf dem Weg zu
+  Freunden. Leipzig im Ganzen: {de(city, 1)} Jahre.</p>
+  <div class="halves ages">{_table(head, rows[:half])}{_table(head, rows[half:])}</div>
+  <p class="small">Ø Alter: Mittel der 100-m-Felder, gewichtet mit ihren Einwohnern. nachts Min.:
+  wie viel länger der Weg zu Freunden in anderen Ortsteilen nachts am Wochenende im Schnitt dauert
+  (Seite {at["friends"]}); „–“, wo er schon am Tag über 90 Minuten dauert.</p>""", at)
+
+
+def gain_page(f: Facts, at: dict) -> str:
+    g = f.gain
+    net = g[g["massnahme"].str.startswith("Nachtbusse")].set_index("ortsteil")
+    net = net.assign(je_weg=(net["freunde_min"] + net["heimweg_min"]) / 2)
+    lines = [name for name in g["massnahme"].unique() if not name.startswith("Nachtbusse")][:2]
+    share = {name: g[g["massnahme"] == name].set_index("ortsteil")["nutzen_anteil"] for name in lines}
+    people = f.ages.set_index("ortsteil")
+    top = net.sort_values("nutzen_anteil", ascending=False)
+    rows = [[f"{i}. {name}", de(people.at[name, "einwohner"]), de(r.je_weg, 1), f"{de(r.nutzen_anteil, 1)} %",
+             *[f"{de(share[line].get(name, 0), 1)} %" for line in lines]]
+            for i, (name, r) in enumerate(top.head(6).iterrows(), 1)]
+    ten = top.head(10)
+    lived = 100 * people.loc[ten.index, "einwohner"].sum() / people["einwohner"].sum()
+    per_trip = net["je_weg"].sort_values(ascending=False)
+    first_line = share[lines[0]].sort_values(ascending=False)
+    return _page(f, "gain", f"""
+  {_figure(f, "skyline_nutzen")}
+  {_table(["Ortsteil", "Ein­wohner", "Nachtbusse alle 30 Min.: Minuten je Weg", "Anteil am Nutzen",
+           *[f"{_line(line)}: Anteil am Nutzen" for line in lines]], rows)}
+  <div class="cols" style="margin-top: 2mm">
+    <ul>
+      <li><b>Nach Menschen gerechnet liegen andere Ortsteile vorn als je Weg.</b> Je Weg gewinnt
+      {per_trip.index[0]} am meisten ({de(per_trip.iloc[0], 1)} Minuten), dort wohnen aber nur
+      {de(people.at[per_trip.index[0], "einwohner"])} Menschen. Den größten Nutzen hat
+      {top.index[0]}: weniger Minuten je Weg, aber viele Menschen.</li>
+      <li><b>Die ersten zehn Ortsteile bekommen {de(ten["nutzen_anteil"].sum())} % des
+      Nutzens;</b> in ihnen wohnen {de(lived)} % der Leipziger. Die Nachtbusse alle 30 Minuten
+      helfen also vor allem den dichten, jungen Vierteln um die Mitte.</li>
+      <li><b>{_line(lines[0])} wirkt gezielt:</b> {first_line.index[0]} und
+      {first_line.index[1]} bekommen zusammen {de(first_line.iloc[:2].sum())} % ihres Nutzens.</li>
+    </ul>
+  </div>""", at)
 
 
 def profile_page(f: Facts, at: dict) -> str:
@@ -1033,7 +1137,7 @@ def tech_page(f: Facts, at: dict) -> str:
         ["Soll-Fahrplan aller Verkehrsunternehmen im MDV-Gebiet (GTFS, jeder Mast einzeln)",
          f"Mitteldeutscher Verkehrsverbund, mdv.de/service/downloads, Stand {f.feed_date}", "CC BY 4.0 DE"],
         ["Grenzen der 63 Ortsteile", "Stadt Leipzig, Amt für Statistik und Wahlen", "dl-de/by-2-0"],
-        ["Einwohner und fünf Altersklassen je 100-m-Feld, Zensus 2022",
+        ["Einwohner, fünf Altersklassen und Durchschnittsalter je 100-m-Feld, Zensus 2022",
          "Statistische Ämter des Bundes und der Länder, zensus2022.de", "dl-de/by-2-0"],
         ["Bars, Kneipen und Clubs mit Öffnungszeiten", "OpenStreetMap über die Overpass-API, 11.11.2026", "ODbL"],
     ]
@@ -1091,7 +1195,8 @@ def tech_page(f: Facts, at: dict) -> str:
 BUILDERS = {"overview": overview_page, "method": method_page, "network": network_page,
             "timemap": timemap_page, "closing": closing_page, "quarters": quarters_page,
             "home": home_page, "need": need_page, "race": race_page, "friends": friends_page,
-            "measures": measures_page, "profile": profile_page, "ranks": ranks_page,
+            "measures": measures_page, "people": people_page, "ages": ages_page,
+            "gain": gain_page, "profile": profile_page, "ranks": ranks_page,
             "check": check_page, "limits": limits_page, "tech": tech_page}
 
 
@@ -1100,7 +1205,7 @@ def _glue(page: str) -> str:
     Nur im Text: Was in spitzen Klammern steht (Tags, Stilangaben, Bilder), bleibt, wie es ist."""
     def text(match: re.Match) -> str:
         part = match.group()
-        part = re.sub(r"(\d) (%|(Uhr|Minuten|Gehminuten|Min\.|km/h|km|m|Prozentpunkte|Einwohner|Menschen|Fahrten)\b)",
+        part = re.sub(r"(\d) (%|(Uhr|Minuten|Gehminuten|Min\.|km/h|km|m|Prozentpunkte|Einwohner|Menschen|Fahrten|Jahre|Jahren)\b)",
                       "\\1\u00a0\\2", part)
         part = re.sub(r"\b(Seite|Platz|Linie|Verbindung|bis|von|ab|um) (\d)", "\\1\u00a0\\2", part)
         return part.replace(" → ", "\u00a0→ ")

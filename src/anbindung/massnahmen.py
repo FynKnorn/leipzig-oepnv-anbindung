@@ -16,7 +16,9 @@ im Schnitt gesparte Minuten je Weg und Anteil der Wege, die nicht mehr zäh sind
 SCHLUSS_EXTRA_MIN länger als am Samstagnachmittag). Fahrgäste zählt niemand; gewichtet wird wie
 in schluss.py.
 
-    python -m anbindung.massnahmen     # rund 20 Minuten, Tabellen nach results/tables
+    python -m anbindung.massnahmen            # rund 20 Minuten, Tabellen nach results/tables
+    python -m anbindung.massnahmen ortsteile  # nur: wo profitieren die Menschen? (3 Minuten)
+    python -m anbindung.massnahmen schaubild  # nur das Schaubild neu
 """
 
 from datetime import timedelta
@@ -166,39 +168,71 @@ def chart() -> None:
     print(plots.measures_chart(pd.read_csv(config.TABLES_DIR / "massnahmen.csv")))
 
 
+def by_district(base: pd.DataFrame, other: pd.DataFrame) -> pd.DataFrame:
+    """Wo profitieren die Menschen? Je Ortsteil die gesparten Minuten je Weg (Freunde: von dort
+    los, Heimweg: dorthin nach Hause) und sein Anteil am gesamten Nutzen der Maßnahme, also an
+    den gesparten Minuten mal Gewicht (Ausgehpotenzial) über alle Wege."""
+    rows = {}
+    for group, home in (("Freunde", "von"), ("Heimweg", "nach")):
+        a, b = base[base["gruppe"] == group], other[other["gruppe"] == group]
+        saved = (a["minuten"].to_numpy() - b["minuten"].to_numpy()) * a["gewicht"].to_numpy()
+        where = a[home].to_numpy()
+        total = pd.Series(saved).groupby(where).sum()
+        rows[f"{group.lower()}_min"] = total / a.groupby(home)["gewicht"].sum()
+        rows[f"{group.lower()}_anteil"] = 100 * total / saved.sum()
+    out = pd.DataFrame(rows).fillna(0.0)
+    out["nutzen_anteil"] = (out["freunde_anteil"] + out["heimweg_anteil"]) / 2
+    return out.rename_axis("ortsteil").reset_index().sort_values("nutzen_anteil", ascending=False)
+
+
+class Setup:
+    """Was alle Rechnungen brauchen: Netz, Startpunkte, Gewichte, die Nacht und der Abend davor."""
+
+    def __init__(self) -> None:
+        self.feed = gtfs.latest_feed()
+        self.net = reach.network(self.feed)
+        cells = self.net.cells.reset_index(drop=True)
+        potential = nightlife.potential(nightlife.age_groups(cells)).to_numpy()
+        quarters = nightlife.quarters(nightlife.venues(places.districts()))
+        self.origins = schluss.origin_table(cells, potential, quarters)
+        self.district_potential = pd.Series(potential).groupby(cells["district"].to_numpy()).sum()
+        self.names = sorted(cells["district"].unique())
+        self.weights = schluss.district_weights(cells, potential, self.names)
+        self.pairs = schluss.cached(self.feed, self.net, cells, potential, self.origins)[
+            ["gruppe", "von", "nach", "tag_min", "zu_fuss_min"]].drop_duplicates(["gruppe", "von", "nach"])
+        self.start = self.origins["cell"].to_numpy()
+        self.info = lines(self.feed)
+        self.night = night_connections(self.feed)
+        evening_day = config.MEASURE_NIGHT[0] - timedelta(days=1)
+        self.evening = gtfs.connections(self.feed, evening_day, config.MEASURE_TEMPLATE_HOUR * 3600,
+                                        27 * 3600)
+
+    def extra(self, name: str) -> pd.DataFrame:
+        """Die zusätzlichen Fahrten einer Maßnahme, nach ihrem Namen in massnahmen.csv."""
+        if name.startswith("Nachtbusse"):
+            return denser_night_buses(self.night, self.info)
+        return keep_running(name.split()[1], self.night, self.evening, self.info)
+
+    def measure(self, extra: pd.DataFrame | None) -> pd.DataFrame:
+        minutes = night_minutes(self.feed, self.net, self.start, self.night, extra)
+        return effect(minutes, self.weights, self.names, self.origins, self.pairs, self.district_potential)
+
+
 def main() -> None:
-    feed = gtfs.latest_feed()
-    net = reach.network(feed)
-    cells = net.cells.reset_index(drop=True)
-    potential = nightlife.potential(nightlife.age_groups(cells)).to_numpy()
-    quarters = nightlife.quarters(nightlife.venues(places.districts()))
-    origins = schluss.origin_table(cells, potential, quarters)
-    district_potential = pd.Series(potential).groupby(cells["district"].to_numpy()).sum()
-    names = sorted(cells["district"].unique())
-    weights = schluss.district_weights(cells, potential, names)
-    pairs = schluss.cached(feed, net, cells, potential, origins)[
-        ["gruppe", "von", "nach", "tag_min", "zu_fuss_min"]].drop_duplicates(["gruppe", "von", "nach"])
-    start = origins["cell"].to_numpy()
-
-    info = lines(feed)
-    night = night_connections(feed)
-    evening_day = config.MEASURE_NIGHT[0] - timedelta(days=1)
-    evening = gtfs.connections(feed, evening_day, config.MEASURE_TEMPLATE_HOUR * 3600, 27 * 3600)
-    stop_ids = set(net.stops["stop_id"])
-    measures = {"Nachtbusse im 30-Minuten-Takt": ("Netz", denser_night_buses(night, info))}
-    for line in candidates(night, evening, info, stop_ids):
+    run = Setup()
+    stop_ids = set(run.net.stops["stop_id"])
+    measures = {"Nachtbusse im 30-Minuten-Takt": ("Netz", denser_night_buses(run.night, run.info))}
+    for line in candidates(run.night, run.evening, run.info, stop_ids):
         measures[f"Linie {line} fährt nachts stündlich weiter"] = (
-            "Linie", keep_running(line, night, evening, info))
+            "Linie", keep_running(line, run.night, run.evening, run.info))
 
-    measure = lambda extra: effect(night_minutes(feed, net, start, night, extra), weights, names,
-                                   origins, pairs, district_potential)
-    base = measure(None)
+    base = run.measure(None)
     rows = []
     for k, (name, (kind, extra)) in enumerate(measures.items()):
         print(f"{k + 1}/{len(measures)} {name}", flush=True)
         if extra.empty:
             continue
-        other = measure(extra)
+        other = run.measure(extra)
         rows.append({"massnahme": name, "art": kind, "fahrten": extra["trip_id"].nunique(),
                      "fahrzeugstunden": round(vehicle_hours(extra), 1), **compare(base, other),
                      "gewinner": winners(base, other)})
@@ -210,8 +244,23 @@ def main() -> None:
     print(table.to_string())
     from anbindung import plots
     print(plots.measures_chart(table))
+    districts()
+
+
+def districts(top: int = 3) -> None:
+    """Wo profitieren die Menschen? Für die Nachtbusse und die `top` besten Einzellinien je
+    Ortsteil (rund drei Minuten; braucht massnahmen.csv)."""
+    table = pd.read_csv(config.TABLES_DIR / "massnahmen.csv")
+    chosen = list(table.loc[table["art"] == "Netz", "massnahme"]) + list(
+        table[table["art"] == "Linie"].head(top)["massnahme"])
+    run = Setup()
+    base = run.measure(None)
+    parts = [by_district(base, run.measure(run.extra(name))).assign(massnahme=name) for name in chosen]
+    out = pd.concat(parts, ignore_index=True).round(3)
+    out.to_csv(config.TABLES_DIR / "massnahmen_ortsteile.csv", index=False)
+    print(out.groupby("massnahme").head(5).to_string())
 
 
 if __name__ == "__main__":
     import sys
-    chart() if sys.argv[1:] == ["schaubild"] else main()
+    {"schaubild": chart, "ortsteile": districts}.get(sys.argv[1] if sys.argv[1:] else "", main)()

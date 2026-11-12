@@ -86,6 +86,24 @@ REPORT_FONT_SCALE = {"breit": 1.3, "schmal": 1.45,  # breit: Abbildungen ab 12 Z
                      # dicht beschriftete Abbildungen vertragen weniger
                      "heimweg_rangliste": 1.3, "tagesgang": 1.15, "heimweg_nachts": 1.15}
 CREDIT_BELOW = 0.02  # Quellenzeilen stehen ganz unten in der Abbildung (y unter diesem Anteil)
+# Abbildungen mit 3D-Achsen lassen innen breite weiße Streifen; die werden nach dem Speichern
+# auf TRIM_KEEP_PX Pixel zusammengeschoben
+TRIM_BANDS = {"skyline_alter", "skyline_nutzen"}
+TRIM_KEEP_PX = 30
+
+
+def trim_bands(path: Path, keep: int = TRIM_KEEP_PX) -> None:
+    """Weiße Zeilenstreifen im Bild, die höher als `keep` Pixel sind, auf `keep` kürzen."""
+    from PIL import Image
+    image = Image.open(path).convert("RGB")
+    pixels = np.asarray(image)
+    blank = (pixels.min(axis=(1, 2)) >= 250)
+    rows, run = [], 0
+    for k, empty in enumerate(blank):
+        run = run + 1 if empty else 0
+        if run <= keep:
+            rows.append(k)
+    Image.fromarray(pixels[rows]).save(path, optimize=True)
 
 
 def report_head(fig: plt.Figure) -> dict:
@@ -111,11 +129,15 @@ def save(fig: plt.Figure, name: str) -> Path:
         path = REPORT_DIR / f"{name}.png"
         fig.savefig(path, pad_inches=0.05)
         plt.close(fig)
+        if name in TRIM_BANDS:
+            trim_bands(path)
         return path
     config.FIGURES_DIR.mkdir(parents=True, exist_ok=True)
     path = config.FIGURES_DIR / f"{name}.png"
     fig.savefig(path)
     plt.close(fig)
+    if name in TRIM_BANDS:
+        trim_bands(path, keep=60)
     return path
 
 
@@ -737,3 +759,160 @@ def measures_chart(table: pd.DataFrame, top: int = 10) -> Path:
     left.tick_params(axis="y", labelcolor=INK)
     fig.text(0.03, 0.012, CREDIT, fontsize=7, color=MUTED)
     return save(fig, "massnahmen")
+
+
+# --- Wer ist betroffen? 3D-Säulen ----------------------------------------------------------------
+
+# Durchschnittsalter einer Säule (Jahre): jung kräftig blau, alt hell und warm
+AGE_CLASSES = [
+    (37, "#0d366b", "unter 37 Jahre"),
+    (41, "#2a78d6", "37 bis 41"),
+    (45, "#7fb0ee", "41 bis 45"),
+    (49, "#c9dcf3", "45 bis 49"),
+    (float("inf"), "#e6dccb", "49 und älter"),
+]
+NO_VALUE = "#d8d6cf"  # Säulen, für die der Zensus keinen Wert nennt
+# Gesparte Minuten je Weg mit Nachtbussen alle 30 Minuten
+GAIN_CLASSES = [
+    (2, "#e6e2d8", "unter 2 Min."),
+    (3.5, "#f9d3b4", "2 bis 3,5"),
+    (5, "#f2a65a", "3,5 bis 5"),
+    (6.5, "#eb6834", "5 bis 6,5"),
+    (float("inf"), "#a8401a", "über 6,5 Min."),
+]
+
+
+def _classify(values: np.ndarray, classes) -> list[str]:
+    bounds = [upper for upper, _, _ in classes]
+    return [NO_VALUE if not np.isfinite(v) else classes[int(np.searchsorted(bounds, v, side="left"))][1]
+            for v in values]
+
+
+def _skyline(fig: plt.Figure, rect: list[float], columns: pd.DataFrame, colours: list[str],
+             districts: gpd.GeoDataFrame, labels: dict[str, str]) -> None:
+    """Leipzig als feine Säulen auf hellem Grund: je Säule (menschen.GRID_M Meter) so hoch wie
+    ihre Einwohner; darunter Ortsteile und Stadtgrenze, darüber Namen mit Zahl (`labels`)."""
+    from matplotlib.colors import LightSource
+    from mpl_toolkits.mplot3d.art3d import Poly3DCollection
+    from anbindung.menschen import GRID_M
+    ax = fig.add_axes(rect, projection="3d", computed_zorder=False)  # Grund unten, Säulen oben
+    x, y, z = columns["x"].to_numpy(), columns["y"].to_numpy(), columns["einwohner"].to_numpy()
+    outline = districts.dissolve().geometry.iloc[0]
+    rings = [geom.exterior for geom in getattr(outline, "geoms", [outline])]
+    ax.add_collection3d(Poly3DCollection([[(px, py, 0) for px, py in ring.coords] for ring in rings],
+                                         facecolor=PANEL, edgecolor="none", zorder=0))
+    for geom in districts.geometry.boundary:
+        for part in getattr(geom, "geoms", [geom]):
+            bx, by = part.xy
+            ax.plot(bx, by, 0, color=AXIS, lw=0.55, zorder=1)
+    for ring in rings:
+        bx, by = ring.xy
+        ax.plot(bx, by, 0, color=SECONDARY, lw=1.4, zorder=2)
+    size = GRID_M * 0.78
+    ax.bar3d(x + (GRID_M - size) / 2, y + (GRID_M - size) / 2, 0, size, size, z, color=colours,
+             shade=True, lightsource=LightSource(azdeg=300, altdeg=50), linewidth=0, zorder=3)
+    ax.set_box_aspect((1, np.ptp(y) / np.ptp(x), 0.28), zoom=1.0)
+    ax.set_xlim(x.min(), x.max() + GRID_M)
+    ax.set_ylim(y.min(), y.max() + GRID_M)
+    ax.set_zlim(0, z.max() * 1.02)
+    ax.set_facecolor("none")
+    ax.view_init(elev=32, azim=-62)
+    ax.set_axis_off()
+    _pin_labels(fig, ax, columns, districts, labels)
+
+
+def _pin_labels(fig: plt.Figure, ax, columns: pd.DataFrame, districts: gpd.GeoDataFrame,
+                labels: dict[str, str]) -> None:
+    """Namen flach über der 3D-Stadt, je mit einer Linie zur höchsten Säule im Ortsteil. Die
+    Namen stehen in Reihen über der Stadt; wer sich mit einem Nachbarn überschneiden würde,
+    rückt eine Reihe höher."""
+    from mpl_toolkits.mplot3d import proj3d
+    from anbindung.menschen import GRID_M
+    fig.canvas.draw()
+    x, y, z = columns["x"].to_numpy(), columns["y"].to_numpy(), columns["einwohner"].to_numpy()
+    to_fig = fig.transFigure.inverted()
+    flat = lambda px, py, pz: to_fig.transform(ax.transData.transform(  # noqa: E731
+        proj3d.proj_transform(px, py, pz, ax.get_proj())[:2]))
+    points = []
+    for name, text in labels.items():
+        point = districts.loc[districts["name"] == name].geometry.iloc[0].representative_point()
+        near = np.flatnonzero(np.hypot(x - point.x, y - point.y) < 600)
+        if len(near):  # an die höchste Säule in der Nähe, sonst auf den Boden
+            k = near[z[near].argmax()]
+            points.append((text, *flat(x[k] + GRID_M / 2, y[k] + GRID_M / 2, z[k])))
+        else:
+            points.append((text, *flat(point.x, point.y, 0.0)))
+    sky = max(flat(px, py, pz)[1] for px, py, pz in zip(x, y, z) if pz > 0.5 * z.max())
+    rows: list[list[tuple[float, float]]] = []
+    for text, fx, fy in sorted(points, key=lambda item: item[1]):
+        half = 0.0042 * len(text) + 0.008  # halbe Breite als Anteil der Abbildung, grob
+        row = next((k for k, used in enumerate(rows)
+                    if all(fx + half < lo or fx - half > hi for lo, hi in used)), len(rows))
+        if row == len(rows):
+            rows.append([])
+        rows[row].append((fx - half, fx + half))
+        ty = sky + 0.012 + 0.03 * row
+        fig.add_artist(Line2D([fx, fx], [fy, ty - 0.004], transform=fig.transFigure, color=INK,
+                              lw=0.6, alpha=0.8))
+        fig.add_artist(Line2D([fx], [fy], transform=fig.transFigure, marker="o", markersize=2.6,
+                              color=INK))
+        fig.text(fx, ty, text, fontsize=9, fontweight=600, ha="center", va="bottom", color=INK,
+                 path_effects=[patheffects.withStroke(linewidth=2.5, foreground=SURFACE)])
+
+
+def age_skyline(columns: pd.DataFrame, districts: gpd.GeoDataFrame, table: pd.DataFrame) -> Path:
+    """3D: Wo Leipzig wohnt (Höhe) und wie alt die Menschen dort im Schnitt sind (Farbe)."""
+    use_style()
+    age = (columns["alter_summe"] / columns["alter_n"].replace(0, np.nan)).to_numpy()
+    city = columns["alter_summe"].sum() / columns["alter_n"].sum()
+    big = table[table["einwohner"] >= 3000].sort_values("durchschnittsalter")
+    young, old = big.head(3), big.tail(3)
+    years = lambda value: f"{de(value, 1)} Jahre"  # noqa: E731
+    first, last = young.iloc[0], old.iloc[-1]
+    young_share = 100 * columns["jung"].sum() / columns["einwohner"].sum()
+    fig = plt.figure(figsize=(13, 10.5))
+    below = title_block(
+        fig, "Wer ist betroffen · Wohnort und Alter",
+        f"Jung ist Leipzig um die Mitte: In {first['ortsteil']} sind die Menschen im Schnitt "
+        f"{years(first['durchschnittsalter'])} alt, in {last['ortsteil']} {years(last['durchschnittsalter'])}",
+        "So liest man das Bild: Jede Säule ist ein Feld von 200 mal 200 Metern. Je höher, desto "
+        "mehr Menschen wohnen dort; die Farbe zeigt ihr Durchschnittsalter (Zensus 2022). Über "
+        "der Stadt: die drei jüngsten und die drei ältesten Ortsteile mit mindestens 3.000 Einwohnern.")
+    _tiles(fig, [(years(city), "Durchschnittsalter in Leipzig"),
+                 (years(first["durchschnittsalter"]), f"in {first['ortsteil']}, dem jüngsten Ortsteil"),
+                 (years(last["durchschnittsalter"]), f"in {last['ortsteil']}, dem ältesten"),
+                 (f"{de(young_share)} %", "der Leipziger sind 18 bis 29")],
+           0.03, below - 0.03, 0.94)
+    labels = {r.ortsteil: f"{r.ortsteil} · {de(r.durchschnittsalter, 1)}" for r in pd.concat([young, old]).itertuples()}
+    _skyline(fig, [0, -0.05, 1, below - 0.02], columns, _classify(age, AGE_CLASSES), districts, labels)
+    _class_legend(fig, AGE_CLASSES, "Durchschnittsalter", bbox_to_anchor=(0.03, 0.03))
+    fig.text(0.03, 0.008, CREDIT, fontsize=7, color=MUTED)
+    return save(fig, "skyline_alter")
+
+
+def benefit_skyline(columns: pd.DataFrame, districts: gpd.GeoDataFrame, gain: pd.DataFrame) -> Path:
+    """3D: Wo die meisten Menschen von Nachtbussen alle 30 Minuten profitieren."""
+    use_style()
+    minutes = (columns["minuten"] / columns["einwohner"]).to_numpy()
+    top = gain.sort_values("nutzen_anteil", ascending=False)
+    per_trip = ((gain["freunde_min"] + gain["heimweg_min"]) / 2).sort_values(ascending=False)
+    five = top.head(5)
+    fig = plt.figure(figsize=(13, 10.5))
+    below = title_block(
+        fig, "Wer ist betroffen · Nachtbusse alle 30 Minuten",
+        f"Den größten Nutzen haben {five.index[0]}, {five.index[1]} und {five.index[2]}, "
+        f"den größten Gewinn je Weg {per_trip.index[0]}",
+        "So liest man das Bild: Jede Säule ist ein Feld von 200 mal 200 Metern, so hoch, wie dort "
+        "Menschen wohnen. Die Farbe zeigt, wie viele Minuten Wege zu Freunden und nach Hause aus "
+        "diesem Ortsteil im Schnitt kürzer würden, wenn die Nachtbusse alle 30 statt alle 60 "
+        "Minuten führen. Über der Stadt: Anteil am gesamten Nutzen.")
+    _tiles(fig, [(f"{de(five['nutzen_anteil'].sum())} %", "des Nutzens entfallen auf 5 der 63 Ortsteile"),
+                 (f"{de(per_trip.iloc[0], 1)} Min.", f"je Weg in {per_trip.index[0]}, dem größten Gewinn je Weg"),
+                 (f"{de(top.iloc[0]['nutzen_anteil'], 1)} %", f"Anteil am Nutzen: {top.index[0]}, Platz 1")],
+           0.03, below - 0.03, 0.94)
+    labels = {name: f"{name} · {de(gain.at[name, 'nutzen_anteil'], 1)} %" for name in five.index}
+    labels[per_trip.index[0]] = f"{per_trip.index[0]} · {de(per_trip.iloc[0], 1)} Min. je Weg"
+    _skyline(fig, [0, -0.05, 1, below - 0.02], columns, _classify(minutes, GAIN_CLASSES), districts, labels)
+    _class_legend(fig, GAIN_CLASSES, "Minuten kürzer je Weg", bbox_to_anchor=(0.03, 0.03))
+    fig.text(0.03, 0.008, CREDIT, fontsize=7, color=MUTED)
+    return save(fig, "skyline_nutzen")

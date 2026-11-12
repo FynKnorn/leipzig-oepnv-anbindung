@@ -127,6 +127,12 @@ AGE_SOURCE = {
     "file": "Alter_in_5_Altersklassen/Zensus2022_Alter_in_5_Altersklassen_100m-Gitter.csv",
     "license": "dl-de/by-2-0, Statistische Ämter des Bundes und der Länder, Zensus 2022",
 }
+# Durchschnittsalter je 100-m-Zelle, Zensus 2022
+MEAN_AGE_SOURCE = {
+    "url": "https://www.destatis.de/static/DE/zensus/gitterdaten/Durchschnittsalter_in_Gitterzellen.zip",
+    "file": "Zensus2022_Durchschnittsalter_100m-Gitter.csv",
+    "license": "dl-de/by-2-0, Statistische Ämter des Bundes und der Länder, Zensus 2022",
+}
 AGE_GROUPS = {"a18bis29": "18 bis 29", "a30bis49": "30 bis 49", "a50bis64": "50 bis 64",
               "a65undaelter": "65 und älter"}  # Spalte im Zensus -> Beschriftung
 

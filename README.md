@@ -12,7 +12,8 @@ Der Tag dient dabei als Vergleich.
 
 > **Stand:** fertig (November 2026). Reisezeit-Rechner, seine Prüfung an 15 Stichproben, der
 > Heimweg aus den acht Ausgehvierteln, der Weg von Viertel zu Viertel, die Uhrzeit, ab der es zäh
-> wird, durchgerechnete Maßnahmen im Nachtnetz und ein Bericht als PDF (17 Seiten) für Laien.
+> wird, durchgerechnete Maßnahmen im Nachtnetz, wer davon profitiert (nach Wohnort und Alter)
+> und ein Bericht als PDF (20 Seiten) für Laien.
 > Unabhängiges Studienprojekt, nicht im Auftrag der Stadt, der LVB oder des MDV.
 
 <details>
@@ -40,7 +41,7 @@ it addresses the city of Leipzig.
 | 6 | Viertel zu Viertel: Freunde besuchen, Aufschlag der Nacht je Ortsteil-Paar, quer gegen durch die Mitte (`python -m anbindung.viertel`) | fertig |
 | 7 | Wann ist Schluss? Je Weg die Uhrzeit, ab der er mehr als 10 Minuten länger dauert als am Tag, drei Nächte stündlich (`python -m anbindung.schluss`) | fertig |
 | 8 | Was wäre, wenn: Nachtbusse alle 30 Minuten und 22 Tageslinien einzeln nachts weiter, mit geändertem Fahrplan durchgerechnet (`python -m anbindung.massnahmen`) | fertig |
-| 9 | Bericht als PDF für Laien, 17 Seiten (`python -m anbindung.report <ziel.pdf>`) | fertig |
+| 9 | Wer ist betroffen? Wohnort, Durchschnittsalter und Nutzen der Maßnahmen je Ortsteil (`python -m anbindung.menschen`); Bericht als PDF für Laien, 20 Seiten (`python -m anbindung.report <ziel.pdf>`) | fertig |
 
 Nebenergebnis: die 30-Minuten-Reichweite je Ortsteil, tagsüber und nachts (Karten und Tagesgang
 unten); sie zeigt, wie weit die Stadt nachts auseinanderrückt.
@@ -322,6 +323,28 @@ Grenzen: Gerechnet ist nur die Fahrzeit nach Fahrplan, nicht die Kosten für Per
 Fahrzeuge, nicht die Nachfrage. Die Zusatzfahrten übernehmen die Fahrzeiten von 23 Uhr. Alle
 Maßnahmen stehen in [`results/tables/massnahmen.csv`](results/tables/massnahmen.csv).
 
+## Wer ist betroffen? Wohnort, Alter und Nutzen
+
+![Leipzig in 3D: Säulen so hoch wie die Einwohner je 200-m-Feld, Farbe nach Durchschnittsalter](results/figures/skyline_alter.png)
+
+Das Durchschnittsalter kommt direkt aus dem Zensus 2022 (je 100-m-Feld) und ist je Ortsteil mit
+den Einwohnern gewichtet. Leipzig im Ganzen: 41,8 Jahre; am jüngsten Volkmarsdorf (33,8),
+Neustadt-Neuschönefeld und Lindenau, am ältesten Grünau-Siedlung (54,0), Heiterblick und
+Grünau-Ost. Junge Ortsteile liegen fast alle in einem Ring um die Innenstadt. Die Nacht trifft
+Ältere etwas stärker: Je älter ein Ortsteil, desto größer meist der Aufschlag auf dem Weg zu
+Freunden (Rangkorrelation 0,51). Alle 63 Ortsteile stehen in
+[`results/tables/alter_ortsteile.csv`](results/tables/alter_ortsteile.csv).
+
+![Leipzig in 3D: Säulen so hoch wie die Einwohner, Farbe nach den gesparten Minuten mit Nachtbussen alle 30 Minuten](results/figures/skyline_nutzen.png)
+
+**Wo profitieren die meisten Menschen?** Für die Nachtbusse alle 30 Minuten und die drei besten
+Einzellinien wird der Nutzen je Ortsteil gerechnet: gesparte Minuten auf den Wegen zu Freunden
+(von dort los) und nach Hause (dorthin), mal Ausgehpotenzial. Je Weg gewinnt Plaußig-Portitz am
+meisten (10,2 Minuten), nach Menschen aber Südvorstadt (4,5 % des Nutzens), Reudnitz-Thonberg und
+Connewitz. Die ersten zehn Ortsteile bekommen 31 % des Nutzens, dort wohnen 28 % der Leipziger.
+Werte je Ortsteil: [`results/tables/massnahmen_ortsteile.csv`](results/tables/massnahmen_ortsteile.csv)
+(`python -m anbindung.massnahmen ortsteile`, rund vier Minuten).
+
 ## Der Weg zur Haltestelle
 
 ![Drei Karten von Leipzig: Fußweg von jeder bewohnten Zelle zur nächsten Abfahrt, tagsüber, nachts und am Sonntag](results/figures/weg_zur_haltestelle.png)
@@ -434,6 +457,8 @@ python -m anbindung.heimweg           # Ausgehviertel und Heimweg bei Nacht, mit
 python -m anbindung.viertel           # Viertel zu Viertel: Freunde besuchen (rund 2 Minuten)
 python -m anbindung.schluss           # Wann ist Schluss? (rund 8 Minuten beim ersten Mal)
 python -m anbindung.massnahmen        # Maßnahmen im Nachtnetz (rund 17 Minuten; mit "schaubild" nur das Bild)
+python -m anbindung.massnahmen ortsteile   # wo profitieren die Menschen? (rund 4 Minuten)
+python -m anbindung.menschen          # Durchschnittsalter je Ortsteil und zwei 3D-Schaubilder (lädt 23 MB Zensus)
 python -m anbindung.schaubilder       # vier Schaubilder für den Bericht
 python -m anbindung.report "/mnt/c/Users/PC/Desktop/Projekte/OEPNV-Anbindung/Bericht.pdf"   # Bericht als PDF (druckt mit Chrome unter Windows)
 python -m anbindung.report ziel.pdf --abbildungen viertel schluss   # vorher Abbildungen neu zeichnen (ohne Gruppe: alle)
@@ -447,6 +472,7 @@ pytest
 | Grenzen der 63 Ortsteile und 10 Stadtbezirke | [Stadt Leipzig, Amt für Statistik und Wahlen](https://www.leipzig.de/buergerservice-und-verwaltung/unsere-stadt/statistik-und-zahlen) | dl-de/by-2-0 |
 | Einwohner je 100-m-Zelle, Zensus 2022 | [Statistische Ämter des Bundes und der Länder](https://www.zensus2022.de) | dl-de/by-2-0 |
 | Einwohner nach fünf Altersklassen je 100-m-Zelle, Zensus 2022 | [Statistische Ämter des Bundes und der Länder](https://www.zensus2022.de) | dl-de/by-2-0 |
+| Durchschnittsalter je 100-m-Zelle, Zensus 2022 | [Statistische Ämter des Bundes und der Länder](https://www.zensus2022.de) | dl-de/by-2-0 |
 | Bars, Kneipen und Clubs (`amenity` = bar, pub, nightclub), abgefragt am 11.11.2026 | [OpenStreetMap](https://www.openstreetmap.org/copyright) über die Overpass-API | ODbL |
 | Soll-Fahrplan aller Verkehrsunternehmen im MDV-Gebiet (GTFS, mastscharf), wöchentlich aktualisiert | [Mitteldeutscher Verkehrsverbund](https://www.mdv.de/service/downloads), geladen am 11.11.2026 | CC BY 4.0 DE |
 
@@ -460,7 +486,7 @@ Der Aufbau folgt [Cookiecutter Data Science](https://cookiecutter-data-science.d
 
 | Ordner | Inhalt |
 |---|---|
-| `src/anbindung/` | der Code als Python-Paket (`config.py` Einstellungen, `gtfs.py` Fahrplan, `places.py` Ortsteile und Einwohner, `walk.py` Fußwege, `access.py` Weg zur Haltestelle, `router.py` Reisezeit-Rechner, `reach.py` Reisezeit von Tür zu Tür und Reichweite, `nightlife.py` Ausgehviertel und junge Einwohner, `heimweg.py` Heimweg bei Nacht, `viertel.py` Viertel zu Viertel, `schluss.py` Wann ist Schluss, `massnahmen.py` Maßnahmen im Nachtnetz, `abgleich.py` Prüfung gegen die Fahrplanauskunft, `schaubilder.py` Schaubilder für den Bericht, `report.py` Bericht als PDF, `plots.py` Abbildungen) |
+| `src/anbindung/` | der Code als Python-Paket (`config.py` Einstellungen, `gtfs.py` Fahrplan, `places.py` Ortsteile und Einwohner, `walk.py` Fußwege, `access.py` Weg zur Haltestelle, `router.py` Reisezeit-Rechner, `reach.py` Reisezeit von Tür zu Tür und Reichweite, `nightlife.py` Ausgehviertel und junge Einwohner, `heimweg.py` Heimweg bei Nacht, `viertel.py` Viertel zu Viertel, `schluss.py` Wann ist Schluss, `massnahmen.py` Maßnahmen im Nachtnetz, `menschen.py` Wohnort, Alter und Nutzen, `abgleich.py` Prüfung gegen die Fahrplanauskunft, `schaubilder.py` Schaubilder für den Bericht, `report.py` Bericht als PDF, `plots.py` Abbildungen) |
 | `tests/` | Tests, laufen ohne Daten und ohne Internet |
 | `notebooks/` | Jupyter-Notebooks, eins pro Schritt |
 | `data/` | Daten (nicht im Repo) |
