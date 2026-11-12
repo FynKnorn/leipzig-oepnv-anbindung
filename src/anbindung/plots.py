@@ -1,5 +1,6 @@
 """Abbildungen im hellen Stil: Überschrift mit Kernaussage, Kennzahl-Kacheln, Schrift Inter."""
 
+import re
 import textwrap
 from pathlib import Path
 
@@ -710,6 +711,15 @@ def closing_curve(hours: pd.DataFrame, group: str = "Freunde") -> Path:
     return save(fig, "schluss_kurve")
 
 
+def line_label(measure: str) -> str:
+    """'Linie 60 fährt nachts stündlich weiter' -> 'Bus 60' (in Leipzig tragen Straßenbahnen
+    Nummern unter 20, Busse höhere)."""
+    found = re.match(r"Linie (\d+)", measure)
+    if not found:
+        return "Nachtbusse alle 30 Minuten" if "Nachtbus" in measure else measure
+    return f'{"Tram" if int(found.group(1)) < 20 else "Bus"} {found.group(1)}'
+
+
 def measures_chart(table: pd.DataFrame, top: int = 10) -> Path:
     """Die Maßnahmen im Nachtnetz: Wirkung (gesparte Minuten je Weg) und Wirkung je Aufwand."""
     use_style()
@@ -722,7 +732,7 @@ def measures_chart(table: pd.DataFrame, top: int = 10) -> Path:
                                       gridspec_kw={"width_ratios": [1.15, 1]})
     below = title_block(
         fig, "Was wäre, wenn · Maßnahmen im Nachtnetz",
-        f"Nachtbusse alle 30 Minuten sparen am meisten Zeit, {best['massnahme'].split(' fährt')[0]} "
+        f"Nachtbusse alle 30 Minuten sparen am meisten Zeit, {line_label(best['massnahme'])} "
         "bringt am meisten je Fahrzeugstunde",
         "So liest man das Bild: Jede Zeile ist eine Änderung am Fahrplan der Nacht auf Sonntag, "
         "durchgerechnet für alle Wege zu Freunden (0 bis 4 Uhr, spontan losgegangen). Links: "
@@ -733,7 +743,7 @@ def measures_chart(table: pd.DataFrame, top: int = 10) -> Path:
                  (f"{de(net['freunde_gut_nachher'])} % statt {de(net['freunde_gut_vorher'])} %",
                   "der Wege dann so schnell wie am Tag"),
                  (f"{de(best['fahrzeugstunden'], 1)} Std.",
-                  f"Aufwand für {best['massnahme'].split(' fährt')[0]}, die beste Einzellinie")],
+                  f"Aufwand für {line_label(best['massnahme'])}, die beste Einzellinie")],
            0.03, below - 0.03, 0.94)
     fig.subplots_adjust(left=0.27, right=0.97, top=below - 0.16, bottom=0.1, wspace=0.08)
     rows = np.arange(len(data))
@@ -906,7 +916,9 @@ def benefit_skyline(columns: pd.DataFrame, districts: gpd.GeoDataFrame, gain: pd
         "Menschen wohnen. Die Farbe zeigt, wie viele Minuten Wege zu Freunden und nach Hause aus "
         "diesem Ortsteil im Schnitt kürzer würden, wenn die Nachtbusse alle 30 statt alle 60 "
         "Minuten führen. Über der Stadt: Anteil am gesamten Nutzen.")
-    _tiles(fig, [(f"{de(five['nutzen_anteil'].sum())} %", "des Nutzens entfallen auf 5 der 63 Ortsteile"),
+    lived = columns.assign(gain=minutes)
+    broad = 100 * lived.loc[lived["gain"] >= 4, "einwohner"].sum() / lived["einwohner"].sum()
+    _tiles(fig, [(f"{de(broad)} %", "der Leipziger gewinnen mindestens 4 Minuten je Weg"),
                  (f"{de(per_trip.iloc[0], 1)} Min.", f"je Weg in {per_trip.index[0]}, dem größten Gewinn je Weg"),
                  (f"{de(top.iloc[0]['nutzen_anteil'], 1)} %", f"Anteil am Nutzen: {top.index[0]}, Platz 1")],
            0.03, below - 0.03, 0.94)

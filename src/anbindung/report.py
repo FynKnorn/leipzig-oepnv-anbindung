@@ -138,12 +138,13 @@ th.num { white-space: normal; }
 .pill.offen { background: var(--tile); color: var(--secondary); }
 .check table { font-size: 7.7pt; }
 .check td { padding: 1.3mm 1.2mm 1.2mm; }
-.ages.halves { display: grid; grid-template-columns: 1fr 1fr; gap: 0 7mm; }
-.ages table { font-size: 7.2pt; margin: 1mm 0 2mm; }
+.ages.halves { display: grid; grid-template-columns: 1fr 1fr; gap: 0 5mm; }
+.ages table { font-size: 7pt; margin: 1mm 0 2mm; }
 .ages td { padding: 1.05mm 1mm 1mm; }
 .ages td:first-child, .gain td:first-child { white-space: nowrap; }
 .ages th { padding: 0 1mm 1.2mm; }
 .gain table { margin: 2mm 0 1mm; }
+.gain figure { margin: 3mm 6mm 0; }
 .check th { padding: 0 1.2mm 1.5mm; }
 .check td:nth-child(-n+3) { white-space: nowrap; }
 .check .tiles { margin: 3mm 0; }
@@ -160,7 +161,7 @@ code { font: 500 7.6pt "Cascadia Mono", Consolas, monospace; background: var(--t
 .trip .walk { background: #898781; flex: 2; } .trip .wait { background: #c9c7bf; color: var(--ink); flex: 1.3; }
 .trip .ride { background: var(--blue); flex: 3; } .trip .change { background: #9ec5f4; color: var(--ink); flex: 1.5; }
 .findings { list-style: none; padding: 0; margin: 2mm 0 0; counter-reset: n; }
-.findings li { display: grid; grid-template-columns: 9mm 1fr; gap: 3mm; padding: 2.3mm 0;
+.findings li { display: grid; grid-template-columns: 9mm 1fr; gap: 3mm; padding: 1.9mm 0;
                border-top: .25mm solid var(--line); margin: 0; font-size: 8.8pt; }
 .findings li::before { counter-increment: n; content: counter(n); width: 7mm; height: 7mm;
                        border-radius: 50%; background: var(--ink); color: #fff;
@@ -172,7 +173,7 @@ code { font: 500 7.6pt "Cascadia Mono", Consolas, monospace; background: var(--t
 .block { margin-top: 7mm; }
 .block > h2 { padding-bottom: 2mm; border-bottom: .5mm solid var(--ink); margin-bottom: 0; }
 
-.cover { padding-top: 16mm; }
+.cover { padding-top: 13mm; }
 .cover .bar { display: flex; gap: 1.5mm; margin: 6mm 0 6mm; }
 .cover .bar span { height: 2.2mm; flex: 1; border-radius: 1mm; }
 .cover h1 { font-size: 36pt; line-height: 1.05; margin: 0 0 5mm; max-width: 160mm; }
@@ -183,8 +184,8 @@ code { font: 500 7.6pt "Cascadia Mono", Consolas, monospace; background: var(--t
 .toc { margin-top: 5mm; }
 .toc > h2 { padding-bottom: 2.5mm; border-bottom: .5mm solid var(--ink); margin: 0; }
 .toc .halves { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10mm; }
-.toc h3 { margin: 3.2mm 0 1.4mm; }
-.toc .entry { display: grid; grid-template-columns: 9mm 1fr; padding: .8mm 0 .75mm;
+.toc h3 { margin: 2.6mm 0 1.2mm; }
+.toc .entry { display: grid; grid-template-columns: 9mm 1fr; padding: .6mm 0 .55mm;
               border-top: .25mm solid var(--line); line-height: 1.35; }
 .toc .p { font: 600 9pt/1.35 Inter; color: var(--muted); font-variant-numeric: tabular-nums; }
 .toc .name { font-size: 9.2pt; font-weight: 500; }
@@ -200,23 +201,23 @@ code { font: 500 7.6pt "Cascadia Mono", Consolas, monospace; background: var(--t
 CHAPTERS = [
     ("overview", "Grundlagen", "Das Wichtigste auf einer Seite", "sieben Ergebnisse, sechs Begriffe"),
     ("method", "Grundlagen", "So wird gemessen", "ein Heimweg von Tür zu Tür als Beispiel"),
+    ("people", "Die Stadt und ihre Menschen", "Wohnort und Alter", "Leipzig in 3D, nach Durchschnittsalter"),
+    ("quarters", "Die Stadt und ihre Menschen", "Acht Ausgehviertel", "wo die Lokale sind, wo junge Leute wohnen"),
     ("network", "Was nachts fährt", "Das Netz bei Tag und Nacht", "was vom Netz übrig bleibt"),
     ("timemap", "Was nachts fährt", "Die Zeitkarte", "Leipzig, verzerrt nach der Reisezeit"),
+    ("profile", "Was nachts fährt", "Der Tag in Stunden", "Reichweite in 30 Minuten, jede Stunde"),
     ("closing", "Was nachts fährt", "Wann ist Schluss?", "Stunde für Stunde durch drei Nächte"),
-    ("quarters", "Heimweg vom Ausgehen", "Acht Ausgehviertel", "wo die Lokale sind, wo junge Leute wohnen"),
-    ("home", "Heimweg vom Ausgehen", "Der Heimweg bei Nacht", "wie viele in 30 Minuten zu Hause wären"),
-    ("need", "Heimweg vom Ausgehen", "Wo der Nachholbedarf liegt", "Rangliste der Verbindungen"),
-    ("race", "Heimweg vom Ausgehen", "Bus, Rad oder zu Fuß", "vier Heimwege im Rennen, Gegenprobe"),
-    ("friends", "Zu Freunden", "Von Viertel zu Viertel", "wie lange der Weg zu Freunden dauert"),
+    ("home", "Wege in der Nacht", "Der Heimweg vom Ausgehen", "wie viele in 30 Minuten zu Hause wären"),
+    ("need", "Wege in der Nacht", "Wo der Nachholbedarf liegt", "Rangliste der Verbindungen"),
+    ("race", "Wege in der Nacht", "Bus, Rad oder zu Fuß", "vier Heimwege im Rennen, Gegenprobe"),
+    ("friends", "Wege in der Nacht", "Von Viertel zu Viertel", "wie lange der Weg zu Freunden dauert"),
+    ("ranks", "Wege in der Nacht", "Wer nachts gewinnt und verliert", "Platz am Tag gegen Platz in der Nacht"),
     ("measures", "Was helfen würde", "Maßnahmen im Nachtnetz", "durchgerechnet mit geändertem Fahrplan"),
-    ("people", "Wer betroffen ist", "Wohnort und Alter", "Leipzig in 3D, nach Durchschnittsalter"),
-    ("ages", "Wer betroffen ist", "Alle 63 Ortsteile nach Alter", "Durchschnittsalter und Nacht in Zahlen"),
-    ("gain", "Wer betroffen ist", "Wo die meisten profitieren", "Nutzen der Maßnahmen nach Menschen"),
-    ("profile", "Zum Vergleich: der ganze Tag", "Der Tag in Stunden", "Reichweite in 30 Minuten, jede Stunde"),
-    ("ranks", "Zum Vergleich: der ganze Tag", "Wer nachts gewinnt und verliert", "Platz am Tag gegen Platz in der Nacht"),
+    ("gain", "Was helfen würde", "Wo die meisten profitieren", "Nutzen der Maßnahmen nach Menschen"),
     ("check", "Einordnung", "Prüfung von Hand", "15 Stichproben gegen die Fahrplanauskunft"),
     ("limits", "Einordnung", "Was der Bericht nicht kann", "Annahmen und Schwachstellen"),
     ("tech", "Einordnung", "Technik und Daten", "Rechenweg, Quellen, Lizenzen"),
+    ("ages", "Anhang", "Alle 63 Ortsteile auf einen Blick", "Alter, Nacht, Schluss und Nutzen"),
 ]
 
 # Wo eine Linie entlangfährt, wenn sie unter den Maßnahmen vorn liegt (für den Text)
@@ -318,13 +319,7 @@ def _date(day) -> str:
     return f"{day.day}.{day.month}.{day.year}"
 
 
-def _line(measure: str) -> str:
-    """'Linie 60 fährt nachts stündlich weiter' -> 'Bus 60' (in Leipzig tragen Straßenbahnen
-    Nummern unter 20, Busse höhere)."""
-    found = re.match(r"Linie (\d+)", measure)
-    if not found:
-        return "Nachtbusse alle 30 Minuten" if "Nachtbus" in measure else measure
-    return f'{"Tram" if int(found.group(1)) < 20 else "Bus"} {found.group(1)}'
+_line = plots.line_label
 
 
 class Facts:
@@ -366,6 +361,17 @@ class Facts:
         return float(h.loc[(h["gruppe"] == group) & (h["nacht"] == night) & (h["stunde"] == hour),
                            "anteil_noch_gut"].iloc[0])
 
+    def per_trip(self) -> pd.Series:
+        """Je Ortsteil: gesparte Minuten je Weg mit Nachtbussen alle 30 Minuten."""
+        net = self.gain[self.gain["massnahme"].str.startswith("Nachtbusse")].set_index("ortsteil")
+        return (net["freunde_min"] + net["heimweg_min"]) / 2
+
+    def broad_gain(self, minutes: float) -> float:
+        """Anteil der Leipziger (Prozent) in Ortsteilen, die so viele Minuten je Weg gewinnen."""
+        people = self.ages.set_index("ortsteil")["einwohner"]
+        gain = self.per_trip().reindex(people.index).fillna(0)
+        return 100 * people[gain >= minutes].sum() / people.sum()
+
     def best_line(self) -> pd.Series:
         """Die einzelne Linie mit dem größten Nutzen je Fahrzeugstunde."""
         lines = self.measures[self.measures["art"] == "Linie"]
@@ -392,7 +398,7 @@ def _page(f: Facts, key: str, body: str, at: dict) -> str:
 def cover_page(f: Facts, at: dict) -> str:
     parts = list(dict.fromkeys(part for _, part, _, _ in CHAPTERS))
     halves = ""
-    for group in (parts[:4], parts[4:]):
+    for group in (parts[:3], parts[3:]):
         halves += "<div>"
         for part in group:
             halves += f"<h3>{part}</h3>" + "".join(
@@ -437,6 +443,10 @@ def overview_page(f: Facts, at: dict) -> str:
     trips = f.heads["netz_tag_nacht"]["kacheln"][0][0].split(" → ")
     nets = f.gain[f.gain["massnahme"].str.startswith("Nachtbusse")]
     gain_top = list(nets.nlargest(3, "nutzen_anteil")["ortsteil"])
+    broad = f.broad_gain(4)
+    plan = pd.concat([f.relations[["rad_min", "nacht_geplant_min"]],
+                      f.pairs.loc[~f.pairs["gedeckelt"], ["rad_min", "nacht_geplant_min"]]])
+    bike_plan = (plan["rad_min"] < plan["nacht_geplant_min"]).mean()
     tiles = _tiles([(f"{de(f.good('Freunde', weekend, 23))} %", "der Wege zu Freunden sind am Wochenende "
                      "um 23 Uhr noch so schnell wie am Tag"),
                     (f"+{de(night - day)} Min.", f"dauert der Weg zu Freunden nachts im Schnitt: "
@@ -448,8 +458,8 @@ def overview_page(f: Facts, at: dict) -> str:
     return _page(f, "overview", f"""
   <h1>Das Wichtigste auf einer Seite</h1>
   <p class="lead">Am Samstagnachmittag fahren in Leipzig in einer Stunde {trips[0]} Busse und
-  Bahnen, um 2 Uhr nachts {trips[1]}. Dieser Bericht rechnet aus, was das für die Wege bedeutet, die man nachts
-  wirklich macht: vom Ausgehen nach Hause und zu Freunden in einem anderen Viertel.</p>
+  Bahnen, um 2 Uhr nachts {trips[1]}. Was heißt das für den Heimweg vom Ausgehen und den Weg zu
+  Freunden?</p>
   {tiles}
   <ol class="findings">
     <li><div><b>Am Wochenende wird es ab 23 Uhr zäh.</b> Um 23 Uhr ist nur noch gut die Hälfte
@@ -468,14 +478,16 @@ def overview_page(f: Facts, at: dict) -> str:
     der Rangliste steht {_short(top["ausgehviertel"])} → {top["ortsteil"]}:
     {de(top["nacht_spontan_min"])} Minuten in der Nacht, {de(top["tag_min"])} am Tag. (Seite
     {at["need"]})</div></li>
-    <li><div><b>Das Rad schlägt den Nachtbus auf jedem Weg,</b> aus jedem Ausgehviertel und
-    zwischen allen Ortsteilen. (Seite {at["race"]})</div></li>
+    <li><div><b>Das Rad schlägt den Nachtbus,</b> wenn man spontan losgeht, auf jedem Weg. Selbst
+    wer passend zur Abfahrt geht, ist auf {de(100 * bike_plan)} % der Wege mit dem Rad schneller.
+    (Seite {at["race"]})</div></li>
     <li><div><b>Die Zeit kostet das Warten, nicht die Fahrt.</b> Nachtbusse alle 30 statt alle
     60 Minuten machen jeden Weg zu Freunden im Schnitt {de(net["freunde_gespart_min"], 1)}
     Minuten kürzer. Je eingesetzter Fahrzeugstunde bringt {_line(best["massnahme"])} am meisten,
     wenn er nachts weiterfährt. (Seite {at["measures"]})</div></li>
-    <li><div><b>Am meisten Menschen profitieren in den dichten, jungen Vierteln um die Mitte,</b>
-    vorn {", ".join(gain_top)}. (Seite {at["gain"]})</div></li>
+    <li><div><b>Nachtbusse alle 30 Minuten helfen fast der ganzen Stadt:</b> {de(broad)} % der
+    Leipziger gewinnen mindestens 4 Minuten je Weg. Nach Menschen liegen
+    {", ".join(gain_top)} vorn. (Seite {at["gain"]})</div></li>
   </ol>
   <div class="block"><h2>Sechs Begriffe, die immer wieder vorkommen</h2>
   <div class="terms">
@@ -561,34 +573,43 @@ def people_page(f: Facts, at: dict) -> str:
       ({", ".join(young["ortsteil"])}) sind auch die dicht bewohnten; die ältesten
       ({", ".join(old["ortsteil"])}) liegen in Plattenbau- und Siedlungsgebieten am Rand.</li>
       <li><b>Die Nacht trifft Ältere etwas stärker.</b> Im Schnitt über die Menschen jeder
-      Altersklasse dauert der Weg zu Freunden nachts für 18- bis 29-Jährige
-      {de(by_age["18 bis 29"], 1)} Minuten länger als am Tag, für Menschen ab 65
-      {de(by_age["65 und älter"], 1)}. Je älter ein Ortsteil, desto größer meist der Aufschlag
+      Altersklasse dauert der Weg zu Freunden (Seite {at["friends"]}) nachts für 18- bis 29-Jährige
+      {de(by_age["18 bis 29"], 1)} Minuten länger als am Tag, für Menschen ab 65 sind es
+      {de(by_age["65 und älter"], 1)} Minuten. Je älter ein Ortsteil, desto größer meist der Aufschlag
       (Rangkorrelation {de(rho, 2)}).</li>
       <li><b>Für die Nacht zählt die Mitte doppelt:</b> Dort wohnen die meisten jungen
-      Menschen und dort liegen die Ausgehviertel (Seite {at["quarters"]}).</li>
+      Menschen, und dort liegen die Ausgehviertel (nächste Seite).</li>
     </ul>
   </div>""", at)
 
 
 def ages_page(f: Facts, at: dict) -> str:
-    a = f.ages.sort_values("durchschnittsalter").reset_index(drop=True)
+    a = f.ages.sort_values("ortsteil").reset_index(drop=True)
     city = (a["durchschnittsalter"] * a["einwohner"]).sum() / a["einwohner"].sum()
+    ends = f.ends[(f.ends["gruppe"] == "Freunde") & (f.ends["nacht"] == "Samstag auf Sonntag")]
+    ends = ends.set_index("von")["schluss"]
+    gain = f.per_trip()
     extra = lambda value: "–" if pd.isna(value) else f"+{de(value)}"  # noqa: E731
-    rows = [[f"{i + 1}. {r.ortsteil}", de(r.durchschnittsalter, 1), de(r.anteil_a18bis29),
-             de(r.anteil_a65undaelter), extra(r.aufschlag_nachts_min)]
-            for i, r in enumerate(a.itertuples())]
-    head = ["Ortsteil", "Ø Alter", "18–29 %", "ab 65 %", "nachts Min."]
+    rows = [[r.ortsteil, de(r.durchschnittsalter, 1), de(r.anteil_a18bis29),
+             extra(r.aufschlag_nachts_min),
+             "–" if pd.isna(r.aufschlag_nachts_min) else ends.get(r.ortsteil, "–").replace(" Uhr", ""),
+             f"−{de(gain[r.ortsteil], 1)}" if gain.get(r.ortsteil, 0) >= 0.05 else "0"]
+            for r in a.itertuples()]
+    head = ["Ortsteil", "Ø Alter", "18–29 %", "nachts Min.", "Schluss", "Takt 30"]
     half = (len(rows) + 1) // 2
     return _page(f, "ages", f"""
-  <h1>Alle 63 Ortsteile nach Alter</h1>
-  <p class="lead">Vom jüngsten zum ältesten Ortsteil: Durchschnittsalter (Zensus 2022), Anteil
-  der 18- bis 29-Jährigen und der Menschen ab 65 und der Aufschlag der Nacht auf dem Weg zu
-  Freunden. Leipzig im Ganzen: {de(city, 1)} Jahre.</p>
+  <h1>Alle 63 Ortsteile auf einen Blick</h1>
+  <p class="lead">Zum Nachschlagen, alphabetisch: wie alt die Menschen im Schnitt sind, wie viel
+  länger der Weg zu Freunden nachts dauert, ab wann er am Wochenende zäh wird und wie viel
+  Nachtbusse alle 30 Minuten brächten. Leipzig im Ganzen: {de(city, 1)} Jahre.</p>
   <div class="halves ages">{_table(head, rows[:half])}{_table(head, rows[half:])}</div>
-  <p class="small">Ø Alter: Mittel der 100-m-Felder, gewichtet mit ihren Einwohnern. nachts Min.:
-  wie viel länger der Weg zu Freunden in anderen Ortsteilen nachts am Wochenende im Schnitt dauert
-  (Seite {at["friends"]}); „–“, wo er schon am Tag über 90 Minuten dauert.</p>""", at)
+  <p class="small"><b>Ø Alter:</b> Mittel der 100-m-Felder des Zensus 2022, gewichtet mit ihren
+  Einwohnern (Seite {at["people"]}). <b>18–29 %:</b> Anteil dieser Altersklasse. <b>nachts Min.:</b>
+  wie viel länger der Weg zu Freunden nachts am Wochenende im Schnitt dauert als am
+  Samstagnachmittag (Seite {at["friends"]}). <b>Schluss:</b> ab dieser Stunde ist die Hälfte dieser
+  Wege in der Nacht auf Sonntag zäh, in Uhr (Seite {at["closing"]}). <b>Takt 30:</b> so viele Minuten
+  kürzer würde jeder Weg im Schnitt mit Nachtbussen alle 30 Minuten (Seite {at["gain"]}).
+  „–“: schon am Tag über 90 Minuten, kein sinnvoller Vergleich.</p>""", at)
 
 
 def gain_page(f: Facts, at: dict) -> str:
@@ -616,9 +637,10 @@ def gain_page(f: Facts, at: dict) -> str:
       {per_trip.index[0]} am meisten ({de(per_trip.iloc[0], 1)} Minuten), dort wohnen aber nur
       {de(people.at[per_trip.index[0], "einwohner"])} Menschen. Den größten Nutzen hat
       {top.index[0]}: weniger Minuten je Weg, aber viele Menschen.</li>
-      <li><b>Die ersten zehn Ortsteile bekommen {de(ten["nutzen_anteil"].sum())} % des
-      Nutzens;</b> in ihnen wohnen {de(lived)} % der Leipziger. Die Nachtbusse alle 30 Minuten
-      helfen also vor allem den dichten, jungen Vierteln um die Mitte.</li>
+      <li><b>Der Nutzen verteilt sich breit.</b> Die ersten zehn Ortsteile bekommen
+      {de(ten["nutzen_anteil"].sum())} % davon, in ihnen wohnen {de(lived)} % der Leipziger: kaum
+      mehr als ihr Anteil. {de(f.broad_gain(4))} % der Leipziger gewinnen mindestens 4 Minuten je
+      Weg; kaum etwas haben nur {", ".join(per_trip.index[per_trip < 2])}.</li>
       <li><b>{_line(lines[0])} wirkt gezielt:</b> {first_line.index[0]} und
       {first_line.index[1]} bekommen zusammen {de(first_line.iloc[:2].sum())} % ihres Nutzens.</li>
     </ul>
@@ -976,7 +998,7 @@ def friends_page(f: Facts, at: dict) -> str:
       Minuten, nachts {de(ex["nacht_spontan_min"])}, zu Fuß {de(ex["zu_fuss_min"])}. Nach
       Fahrplan sind es {de(ex["nacht_geplant_min"])}: Das meiste ist Warten.</li>
       <li><b>Das Rad ist nachts {"bei jedem Paar" if bike == 1 else f"bei {de(100 * bike)} % der Paare"}
-      schneller</b> als Bus und Bahn.</li>
+      schneller</b> als Bus und Bahn, wenn man spontan losgeht.</li>
     </ul>
   </div>
   <h3 style="margin-top: 1mm">Mitte, gleiche Seite, quer: Wo die Nacht am meisten kostet</h3>

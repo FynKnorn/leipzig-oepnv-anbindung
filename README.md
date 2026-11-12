@@ -13,7 +13,7 @@ Der Tag dient dabei als Vergleich.
 > **Stand:** fertig (November 2026). Reisezeit-Rechner, seine Prüfung an 15 Stichproben, der
 > Heimweg aus den acht Ausgehvierteln, der Weg von Viertel zu Viertel, die Uhrzeit, ab der es zäh
 > wird, durchgerechnete Maßnahmen im Nachtnetz, wer davon profitiert (nach Wohnort und Alter)
-> und ein Bericht als PDF (20 Seiten) für Laien.
+> und ein Bericht als PDF (20 Seiten, mit Anhang aller 63 Ortsteile) für Laien.
 > Unabhängiges Studienprojekt, nicht im Auftrag der Stadt, der LVB oder des MDV.
 
 <details>
@@ -253,7 +253,8 @@ fast alle aus Seehausen, Althen-Kleinpösna und Hartmannsdorf-Knautnaundorf).
 - **Auf derselben Stadtseite ist man nachts bei 58 % der Paare nicht schneller als zu Fuß.**
   Beispiel: Reudnitz-Thonberg → Connewitz dauert am Nachmittag 30 Minuten, nachts 54, zu Fuß 55.
   Nach Fahrplan losgegangen sind es nachts 39; das meiste ist also Warten.
-- **Das Fahrrad ist nachts bei jedem Paar schneller** als Bus und Bahn (15 km/h angenommen).
+- **Das Fahrrad ist nachts bei jedem Paar schneller** als Bus und Bahn, wenn man spontan
+  losgeht (15 km/h angenommen); wer passend zur Abfahrt geht, ist bei 88 % der Paare mit dem Rad schneller.
 
 Die Paare stehen in [`results/tables/viertel_paare.csv`](results/tables/viertel_paare.csv)
 (sortiert nach verlorenen Stunden), die Werte je Ortsteil in
@@ -341,7 +342,8 @@ Freunden (Rangkorrelation 0,51). Alle 63 Ortsteile stehen in
 Einzellinien wird der Nutzen je Ortsteil gerechnet: gesparte Minuten auf den Wegen zu Freunden
 (von dort los) und nach Hause (dorthin), mal Ausgehpotenzial. Je Weg gewinnt Plaußig-Portitz am
 meisten (10,2 Minuten), nach Menschen aber Südvorstadt (4,5 % des Nutzens), Reudnitz-Thonberg und
-Connewitz. Die ersten zehn Ortsteile bekommen 31 % des Nutzens, dort wohnen 28 % der Leipziger.
+Connewitz. Der Nutzen verteilt sich breit: Die ersten zehn Ortsteile bekommen 31 %, dort wohnen
+28 % der Leipziger; 80 % der Leipziger gewinnen mindestens 4 Minuten je Weg.
 Werte je Ortsteil: [`results/tables/massnahmen_ortsteile.csv`](results/tables/massnahmen_ortsteile.csv)
 (`python -m anbindung.massnahmen ortsteile`, rund vier Minuten).
 
