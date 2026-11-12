@@ -69,7 +69,7 @@ body { font: 400 9pt/1.5 Inter, sans-serif; color: var(--ink); background: #dcda
 @media screen { .page { margin: 6mm auto; box-shadow: 0 1mm 4mm rgba(0,0,0,.12); } }
 .page { width: 210mm; height: 297mm; padding: 13mm 16mm 0; position: relative;
         overflow: hidden; background: #fff; break-after: page; }
-.kicker { display: flex; gap: 2.2mm; font: 600 7.5pt Inter; letter-spacing: .07em;
+.kicker { display: flex; gap: 2.2mm; font: 600 9.2pt Inter; letter-spacing: .06em;
           text-transform: uppercase; color: var(--blue); }
 .kicker .right { margin-left: auto; color: var(--muted); }
 h1 { font: 700 23pt/1.12 Inter; letter-spacing: -.02em; margin: 4.5mm 0 3mm; }
@@ -183,7 +183,9 @@ code { font: 500 7.6pt "Cascadia Mono", Consolas, monospace; background: var(--t
 .cover .about p { break-inside: avoid; margin: 0; }
 .toc { margin-top: 5mm; }
 .toc > h2 { padding-bottom: 2.5mm; border-bottom: .5mm solid var(--ink); margin: 0; }
-.toc .halves { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10mm; }
+.toc .flow { column-count: 2; column-gap: 10mm; }
+.toc .entry { break-inside: avoid; }
+.toc h3 { break-after: avoid; }
 .toc h3 { margin: 2.6mm 0 1.2mm; }
 .toc .entry { display: grid; grid-template-columns: 9mm 1fr; padding: .6mm 0 .55mm;
               border-top: .25mm solid var(--line); line-height: 1.35; }
@@ -396,30 +398,28 @@ def _page(f: Facts, key: str, body: str, at: dict) -> str:
 
 def cover_page(f: Facts, at: dict) -> str:
     parts = list(dict.fromkeys(part for _, part, _, _ in CHAPTERS))
-    halves = ""
-    for group in (parts[:3], parts[3:]):
-        halves += "<div>"
-        for part in group:
-            halves += f"<h3>{part}</h3>" + "".join(
-                f'<div class="entry"><span class="p">{at[key]}</span><span class="name">{title}'
-                f'<span class="what">{what}</span></span></div>'
-                for key, chapter_part, title, what in CHAPTERS if chapter_part == part)
-        halves += "</div>"
-    toc = f'<div class="halves">{halves}</div>'
+    flow = "".join(  # zwei Spalten, die der Browser ausgleicht (Teile dürfen umbrechen)
+        f"<h3>{part}</h3>" + "".join(
+            f'<div class="entry"><span class="p">{at[key]}</span><span class="name">{title}'
+            f'<span class="what">{what}</span></span></div>'
+            for key, chapter_part, title, what in CHAPTERS if chapter_part == part)
+        for part in parts)
+    toc = f'<div class="flow">{flow}</div>'
     return f"""<section class="page cover">
   <div class="kicker"><span>Bus und Bahn in Leipzig bei Nacht</span><span class="right">Bericht · Fahrplanstand {f.feed_date}</span></div>
   <div class="bar"><span style="background: var(--blue)"></span><span style="background: #9ec5f4"></span>
     <span style="background: var(--orange)"></span><span style="background: var(--night)"></span></div>
   <h1>{TITLE}</h1>
   <p class="subtitle">Wie lange dauern nachts der Heimweg vom Ausgehen und der Weg zu
-  Freunden, ab wann wird es zäh, und was brächte im Nachtnetz am meisten?</p>
+  Freunden, ab wann wird es zäh, wen trifft das, und welche Verbesserung im Nachtnetz hilft den
+  meisten Menschen?</p>
   <div class="about">
-    <p><b>Worum es geht.</b> Tagsüber ist Leipzig mit Bus und Bahn dicht verbunden, nachts
-    fahren meist nur die Nachtbusse, einmal in der Stunde. Was heißt das für die Wege, die man
-    nachts macht?</p>
+    <p><b>Was gerechnet wird.</b> Heimwege aus acht Ausgehvierteln und Wege zu Freunden zwischen
+    allen 63 Ortsteilen, Stunde für Stunde von abends bis morgens, mit dem Tag als Vergleich.
+    Dazu zwei Verbesserungen im Nachtnetz und wo die meisten Menschen davon profitieren.</p>
     <p><b>Woher die Zahlen kommen.</b> Aus dem Soll-Fahrplan des Mitteldeutschen
-    Verkehrsverbunds, dem Zensus 2022 im 100-Meter-Raster und den Lokalen in OpenStreetMap.
-    Alle Daten sind offen, der Rechenweg steht auf Seite {at["tech"]}.</p>
+    Verkehrsverbunds, dem Zensus 2022 (Einwohner und Alter im 100-Meter-Raster) und den
+    Lokalen in OpenStreetMap. Alle Daten sind offen, der Rechenweg steht auf Seite {at["tech"]}.</p>
     <p><b>Was der Bericht nicht ist.</b> Ein unabhängiges Studienprojekt, nicht im Auftrag der
     Stadt, der LVB oder des MDV. Er zeigt, was der Fahrplan verspricht, ohne Fahrgastzahlen und
     Verspätungen (Seite {at["limits"]}).</p>
