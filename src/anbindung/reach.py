@@ -267,15 +267,6 @@ def main() -> None:
     city = reached.mul(net.cells["residents"], axis=0).sum() / net.cells["residents"].sum()
     print("Stadtweit im Schnitt erreichbar:", city.round().astype(int).to_dict())
 
-    stop_name, label = config.EXAMPLE_START
-    origin = nearest_cell(net, stop_name)
-    minutes = {window: usual_minutes(feed, net, np.array([origin]), window)[0]
-               for window in config.TIME_WINDOWS}
-    print(plots.reach_example(net.cells, districts, origin, label, minutes))
-    for window, values in minutes.items():
-        count = net.cells.loc[np.isfinite(values), "residents"].sum()
-        print(f"{label}, {window}: {plots.de(count)} Einwohner")
-
 
 def main_profile() -> None:
     """Der Tagesgang (dauert beim ersten Mal rund eine Stunde)."""

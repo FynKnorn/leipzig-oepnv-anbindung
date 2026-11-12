@@ -210,34 +210,36 @@ def _window_title(window: str) -> str:
             f"{int(start[:2])} bis {int(end[:2])} Uhr")
 
 
-def reach_example(cells: gpd.GeoDataFrame, districts: gpd.GeoDataFrame, origin: int, label: str,
-                  minutes: dict[str, np.ndarray]) -> Path:
-    """Drei Karten: Wie weit kommt man von einem Startpunkt in 30 Minuten?
+def home_example(cells: gpd.GeoDataFrame, districts: gpd.GeoDataFrame, origin: int, label: str,
+                 minutes: dict[str, np.ndarray]) -> Path:
+    """Drei Karten: Wer wäre von einem Ausgehviertel aus in 30 Minuten zu Hause, am
+    Samstagnachmittag, nachts spontan und nachts nach Fahrplan?
 
-    `minutes[fenster]` ist die übliche Reisezeit von der Zelle `origin` zu jeder Zelle
-    (reach.usual_minutes), unendlich für Ziele außerhalb der 30 Minuten.
+    `minutes[titel]` ist der Heimweg von der Zelle `origin` zu jeder Zelle in Minuten
+    (heimweg.day_and_night).
     """
     use_style()
     total = cells["residents"].sum()
-    reached = {w: cells.loc[np.isfinite(m), "residents"].sum() for w, m in minutes.items()}
+    reached = {k: cells.loc[m <= 30, "residents"].sum() for k, m in minutes.items()}
+    day, spont, _ = reached.values()
 
     fig, axes = plt.subplots(1, 3, figsize=(13, 7.5))
     below = title_block(
-        fig, f"Beispiel · 30 Minuten ab {label.split(' (')[0]}",
-        f"Von {label.split(' (')[0]} erreicht man in 30 Minuten tagsüber "
-        f"{de(reached['tagsüber'])} Leipziger, nachts {de(reached['nachts'])}",
-        f"So liest man das Bild: Start ist {label}. Blau sind alle bewohnten Orte, die man von "
-        "dort in höchstens 30 Minuten von Tür zu Tür erreicht (Fußweg, Warten, Fahren mit "
-        "Umsteigen, Fußweg). Gezeigt ist die übliche Zeit: der Median über Starts alle "
-        f"{config.START_STEP_MIN} Minuten.")
-    _tiles(fig, [(de(reached[w]), f"Einwohner erreichbar, {w} ({de(100 * reached[w] / total)} %)")
-                 for w in ("tagsüber", "Wochenende", "nachts")], 0.03, below - 0.03, 0.94)
+        fig, f"Beispiel · Heimweg ab {label}",
+        f"Nachts sind von der {label} spontan {de(spont)} Leipziger in 30 Minuten zu Hause, "
+        f"am Nachmittag {de(day)}",
+        "So liest man das Bild: Start ist das Ausgehviertel (oranger Punkt). Die Farbe zeigt, wie "
+        "lange der Weg von dort bis zur Haustür dauert (Fußweg, Warten, Fahren mit Umsteigen, "
+        "Fußweg). Spontan: Median über Starts alle "
+        f"{config.START_STEP_MIN} Minuten; nach Fahrplan: je Stunde der beste Start.")
+    when = lambda k: k[0].lower() + k[1:] if k.startswith("Nachts") else f"am {k}"  # noqa: E731
+    _tiles(fig, [(de(reached[k]), f"Einwohner in 30 Minuten, {when(k)} ({de(100 * reached[k] / total)} %)")
+                 for k in minutes], 0.03, below - 0.03, 0.94)
     fig.subplots_adjust(left=0.03, right=0.97, top=below - 0.18, bottom=0.085, wspace=0.04)
 
     outline = districts.dissolve()
-    for ax, (window, values) in zip(axes, minutes.items()):
+    for ax, (title, values) in zip(axes, minutes.items()):
         outline.plot(ax=ax, color=CITY_FILL, edgecolor="none", zorder=0)
-        lower = -1.0
         for upper, colour, _ in reversed(RIDE_CLASSES):  # Graues zuerst, Erreichbares obenauf
             lower = max([u for u, _, _ in RIDE_CLASSES if u < upper], default=-1.0)
             group = cells[(values > lower) & (values <= upper)]
@@ -247,7 +249,7 @@ def reach_example(cells: gpd.GeoDataFrame, districts: gpd.GeoDataFrame, origin: 
         outline.boundary.plot(ax=ax, color=MUTED, lw=0.7, zorder=4)
         ax.scatter(cells["x"].iloc[origin], cells["y"].iloc[origin], s=46, color=ORANGE,
                    edgecolors=SURFACE, linewidths=1.2, zorder=6)
-        ax.set_title(_window_title(window), loc="left", fontsize=10.5, fontweight="bold", pad=6)
+        ax.set_title(title, loc="left", fontsize=10.5, fontweight="bold", pad=6)
         ax.set_axis_off()
         ax.set_aspect("equal")
 
@@ -257,7 +259,7 @@ def reach_example(cells: gpd.GeoDataFrame, districts: gpd.GeoDataFrame, origin: 
     fig.legend(handles=handles, loc="lower left", bbox_to_anchor=(0.03, 0.035), ncol=5,
                fontsize=9, handletextpad=0.3, columnspacing=1.6)
     fig.text(0.03, 0.012, CREDIT, fontsize=7, color=MUTED)
-    return save(fig, "reichweite_beispiel")
+    return save(fig, "heimweg_beispiel")
 
 
 # Erreichbare Einwohner in 30 Minuten: Obergrenze der Klasse, Farbe, Beschriftung

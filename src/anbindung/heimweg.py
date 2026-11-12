@@ -155,6 +155,18 @@ def robustness(cells: pd.DataFrame, quarters: pd.DataFrame, top: int = 15) -> pd
     return pd.DataFrame(rows)
 
 
+def example(feed: Path, net: reach.Network, quarters: pd.DataFrame) -> Path:
+    """Die Beispielkarte für die Methode: Heimweg ab config.EXAMPLE_QUARTER."""
+    from anbindung import plots
+    quarter = quarters[quarters["name"].str.startswith(config.EXAMPLE_QUARTER)].iloc[0]
+    xy = net.cells[["x", "y"]].to_numpy()
+    origin = int(np.hypot(xy[:, 0] - quarter.x, xy[:, 1] - quarter.y).argmin())
+    times = day_and_night(feed, net, np.array([origin]))
+    minutes = {"Samstagnachmittag": times["day"][0], "Nachts spontan": times["night"][0],
+               "Nachts nach Fahrplan": times["night_planned"][0]}
+    return plots.home_example(net.cells, places.districts(), origin, config.EXAMPLE_QUARTER, minutes)
+
+
 def main() -> None:
     from anbindung import plots
 
@@ -176,6 +188,7 @@ def main() -> None:
     print(plots.young_and_venues(net.cells, districts, nightlife.young(net.cells), venues, quarters))
     print(plots.night_way_home(net.cells, districts, cells, quarters))
     print(plots.home_ranking(relations))
+    print(example(feed, net, quarters))
 
 
 if __name__ == "__main__":

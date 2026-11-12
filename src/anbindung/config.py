@@ -194,6 +194,5 @@ MEASURE_END_HOUR = 5
 # Linien, die nach MEASURE_ALL_NIGHT_HOUR Uhr noch fahren, gelten schon als Nachtlinien
 MEASURE_ALL_NIGHT_HOUR = 2
 
-# Beispiel für die Karte in der README: Start am Halt mit diesem Namen (genauer: an der
-# bewohnten Zelle, die ihm am nächsten liegt)
-EXAMPLE_START = ("Leipzig, Lausen", "Lausen (Endstelle der Linie 1)")
+# Beispiel für die Methode: Heimweg ab diesem Ausgehviertel (Straße wie in nightlife.quarters)
+EXAMPLE_QUARTER = "Karl-Liebknecht-Straße"

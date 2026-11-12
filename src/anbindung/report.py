@@ -1,4 +1,4 @@
-"""Schritt 6: Die Ergebnisse als gedruckter Bericht für Leser ohne den Code: A4-Seiten in HTML
+"""Schritt 9: Die Ergebnisse als gedruckter Bericht für Leser ohne den Code: A4-Seiten in HTML
 und CSS, von Chrome auf der Windows-Seite als PDF gedruckt.
 
 Die Abbildungen entstehen dafür ein zweites Mal ohne Kopf und mit größerer Schrift
@@ -21,14 +21,15 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
-from anbindung import access, config, gtfs, heimweg, plots, reach, schaubilder
+from anbindung import config, gtfs, heimweg, nightlife, places, plots, reach, schaubilder, viertel
 from anbindung.plots import de
 
 CHROME = "/mnt/c/Program Files/Google/Chrome/Application/chrome.exe"
 CHROME_PROFILE = r"C:\Users\PC\AppData\Local\Temp\anbindung-report-chrome"  # getrennt vom offenen Chrome
-TITLE = "Wie weit kommt man in Leipzig mit Bus und Bahn?"
+TITLE = "Nachts mit Bus und Bahn durch Leipzig"
 REPO = "github.com/FynKnorn/leipzig-oepnv-anbindung"
 HEADS_FILE = plots.REPORT_DIR / "koepfe.json"  # was die Abbildungen ohne Kopf weglassen
 ABGLEICH_FILE = config.TABLES_DIR / "abgleich.csv"  # entsteht in Schritt 5 (anbindung.abgleich)
@@ -101,7 +102,9 @@ h2.fig { font-size: 13pt; line-height: 1.2; margin: 5mm 0 1.5mm; }
 .side figure { margin: 0; }
 .home figure { margin: 4mm 16mm 0; }
 .need figure { margin: 4mm 18mm 0; }
-.method figure { margin: 4mm 20mm 0; }
+.method figure { margin: 3mm 16mm 0; }
+.friends figure { margin: 2mm 26mm 0; }
+.measures figure { margin: 3mm 14mm 0; }
 .stops figure { margin: 4mm 18mm 0; }
 .stops td:first-child { white-space: nowrap; }
 .cols h3.next { break-before: column; }
@@ -190,22 +193,27 @@ code { font: 500 7.6pt "Cascadia Mono", Consolas, monospace; background: var(--t
 # Schlüssel, Teil, Titel im Inhaltsverzeichnis, worum es geht
 CHAPTERS = [
     ("overview", "Grundlagen", "Das Wichtigste auf einer Seite", "sechs Ergebnisse, sechs Begriffe"),
-    ("method", "Grundlagen", "So wird gemessen", "eine Reise von Tür zu Tür, am Beispiel Lausen"),
-    ("stops", "Die Stadt in 30 Minuten", "Der Weg zur Haltestelle", "wie weit ist die nächste Abfahrt?"),
-    ("reach", "Die Stadt in 30 Minuten", "Reichweite auf der Karte", "Tag, Nacht und Sonntag im Vergleich"),
-    ("ranking", "Die Stadt in 30 Minuten", "Alle 63 Ortsteile", "die Rangliste vom Zentrum bis zum Rand"),
-    ("profile", "Die Stadt in 30 Minuten", "Der Tag in Stunden", "jede Stunde von Dienstag, Samstag, Sonntag"),
-    ("network", "Die Stadt in 30 Minuten", "Das Netz bei Tag und Nacht", "was nachts vom Netz übrig bleibt"),
-    ("timemap", "Die Stadt in 30 Minuten", "Die Zeitkarte", "Leipzig, verzerrt nach der Reisezeit"),
-    ("ranks", "Die Stadt in 30 Minuten", "Wer nachts gewinnt und verliert", "Platz am Tag gegen Platz in der Nacht"),
-    ("quarters", "Die Nacht am Wochenende", "Acht Ausgehviertel", "wo die Lokale sind, wo junge Leute wohnen"),
-    ("home", "Die Nacht am Wochenende", "Der Heimweg bei Nacht", "wie viele in 30 Minuten zu Hause wären"),
-    ("need", "Die Nacht am Wochenende", "Wo der Nachholbedarf liegt", "Rangliste der Verbindungen"),
-    ("race", "Die Nacht am Wochenende", "Bus, Rad oder zu Fuß", "vier Heimwege im Rennen, Gegenprobe"),
+    ("method", "Grundlagen", "So wird gemessen", "ein Heimweg von Tür zu Tür als Beispiel"),
+    ("network", "Was nachts fährt", "Das Netz bei Tag und Nacht", "was vom Netz übrig bleibt"),
+    ("timemap", "Was nachts fährt", "Die Zeitkarte", "Leipzig, verzerrt nach der Reisezeit"),
+    ("closing", "Was nachts fährt", "Wann ist Schluss?", "Stunde für Stunde durch drei Nächte"),
+    ("quarters", "Heimweg vom Ausgehen", "Acht Ausgehviertel", "wo die Lokale sind, wo junge Leute wohnen"),
+    ("home", "Heimweg vom Ausgehen", "Der Heimweg bei Nacht", "wie viele in 30 Minuten zu Hause wären"),
+    ("need", "Heimweg vom Ausgehen", "Wo der Nachholbedarf liegt", "Rangliste der Verbindungen"),
+    ("race", "Heimweg vom Ausgehen", "Bus, Rad oder zu Fuß", "vier Heimwege im Rennen, Gegenprobe"),
+    ("friends", "Zu Freunden", "Von Viertel zu Viertel", "wie lange der Weg zu Freunden dauert"),
+    ("measures", "Was helfen würde", "Maßnahmen im Nachtnetz", "durchgerechnet mit geändertem Fahrplan"),
+    ("profile", "Zum Vergleich: der ganze Tag", "Der Tag in Stunden", "Reichweite in 30 Minuten, jede Stunde"),
+    ("ranks", "Zum Vergleich: der ganze Tag", "Wer nachts gewinnt und verliert", "Platz am Tag gegen Platz in der Nacht"),
     ("check", "Einordnung", "Prüfung von Hand", "15 Stichproben gegen die Fahrplanauskunft"),
     ("limits", "Einordnung", "Was der Bericht nicht kann", "Annahmen und Schwachstellen"),
     ("tech", "Einordnung", "Technik und Daten", "Rechenweg, Quellen, Lizenzen"),
 ]
+
+# Wo eine Linie entlangfährt, wenn sie unter den Maßnahmen vorn liegt (für den Text)
+LINE_ROUTES = {"Bus 60": "Er fährt quer von Lindenau über Plagwitz (Karl-Heine-Straße) und die "
+                         "Südvorstadt (Karl-Liebknecht-Straße) nach Reudnitz und verbindet so zwei "
+                         "Ausgehviertel, ohne durch die Mitte zu fahren."}
 
 
 def _font_css() -> str:
@@ -216,18 +224,40 @@ def _font_css() -> str:
     return css
 
 
-def draw_figures() -> None:
-    """Alle Abbildungen ohne Kopf nach results/report/ zeichnen. Dafür laufen die Auswertungen
-    noch einmal (ohne den Tagesgang, der aus seiner Tabelle kommt); was sie weglassen, steht
-    danach in koepfe.json."""
+def _friends() -> None:
+    table = pd.read_csv(config.TABLES_DIR / "viertel_paare.csv")
+    plots.friends_map(places.districts(), viertel.by_district(table), viertel.by_kind(table), table)
+
+
+def _example() -> None:
+    feed = gtfs.latest_feed()
+    net = reach.network(feed)
+    heimweg.example(feed, net, nightlife.quarters(nightlife.venues(places.districts())))
+
+
+# Gruppen von Abbildungen: Was sich aus Tabellen zeichnen lässt, braucht Sekunden; heimweg und
+# schaubilder rechnen neu (zusammen rund zehn Minuten).
+FIGURES = {
+    "heimweg": heimweg.main,  # mit der Beispielkarte
+    "beispiel": _example,
+    "schaubilder": schaubilder.main,
+    "tagesgang": lambda: plots.day_profile(pd.read_csv(config.TABLES_DIR / "tagesgang_stadt.csv")),
+    "viertel": _friends,
+    "schluss": lambda: plots.closing_curve(pd.read_csv(config.TABLES_DIR / "schluss_stunden.csv")),
+    "massnahmen": lambda: plots.measures_chart(pd.read_csv(config.TABLES_DIR / "massnahmen.csv"), top=6),
+}
+
+
+def draw_figures(groups: list[str] | None = None) -> None:
+    """Abbildungen ohne Kopf nach results/report/ zeichnen, alle oder nur die genannten Gruppen
+    (FIGURES). Was sie weglassen (Überschrift, Lesehilfe, Kacheln), kommt nach koepfe.json."""
+    heads = json.loads(HEADS_FILE.read_text(encoding="utf-8")) if HEADS_FILE.exists() else {}
     plots.REPORT = {}
     try:
-        access.main()
-        reach.main()
-        heimweg.main()
-        schaubilder.main()
-        plots.day_profile(pd.read_csv(config.TABLES_DIR / "tagesgang_stadt.csv"))
-        HEADS_FILE.write_text(json.dumps(plots.REPORT, ensure_ascii=False, indent=1), encoding="utf-8")
+        for name in groups or FIGURES:
+            FIGURES[name]()
+        heads.update(plots.REPORT)
+        HEADS_FILE.write_text(json.dumps(heads, ensure_ascii=False, indent=1), encoding="utf-8")
     finally:
         plots.REPORT = None
 
@@ -278,19 +308,33 @@ def _date(day) -> str:
     return f"{day.day}.{day.month}.{day.year}"
 
 
+def _line(measure: str) -> str:
+    """'Linie 60 fährt nachts stündlich weiter' -> 'Bus 60' (in Leipzig tragen Straßenbahnen
+    Nummern unter 20, Busse höhere)."""
+    found = re.match(r"Linie (\d+)", measure)
+    if not found:
+        return "Nachtbusse alle 30 Minuten" if "Nachtbus" in measure else measure
+    return f'{"Tram" if int(found.group(1)) < 20 else "Bus"} {found.group(1)}'
+
+
 class Facts:
     """Die Tabellen aus results/tables und die Zahlen, die der Text daraus braucht."""
 
     def __init__(self) -> None:
         tables = config.TABLES_DIR
         self.reach = pd.read_csv(tables / "reichweite.csv")
-        self.stops = pd.read_csv(tables / "haltestellen_naehe.csv")
         self.day = pd.read_csv(tables / "tagesgang_stadt.csv")
         self.per_district = pd.read_csv(tables / "tagesgang_ortsteile.csv")
         self.quarters = pd.read_csv(tables / "heimweg_ausgehviertel.csv")
         self.relations = (pd.read_csv(tables / "heimweg_verbindungen.csv")
                           .sort_values("verlorene_stunden", ascending=False).reset_index(drop=True))
         self.counter = pd.read_csv(tables / "heimweg_gegenprobe.csv")
+        self.pairs = pd.read_csv(tables / "viertel_paare.csv")
+        self.kinds = viertel.by_kind(self.pairs).set_index("art")
+        self.friends = pd.read_csv(tables / "viertel_ortsteile.csv")
+        self.hourly = pd.read_csv(tables / "schluss_stunden.csv")
+        self.ends = pd.read_csv(tables / "schluss_startpunkte.csv")
+        self.measures = pd.read_csv(tables / "massnahmen.csv")
         self.check = pd.read_csv(ABGLEICH_FILE, dtype=str) if ABGLEICH_FILE.exists() else None
         self.heads = json.loads(HEADS_FILE.read_text(encoding="utf-8"))
         self.population = int(self.reach["einwohner"].sum())
@@ -299,20 +343,21 @@ class Facts:
         self.feed_date = _date(pd.Timestamp(re.search(r"\d{4}-\d{2}-\d{2}", feed.parent.name).group()))
         self.valid = " bis ".join(_date(day) for day in gtfs.validity(feed))
 
-    def city(self, window: str) -> float:
-        """Erreichbare Einwohner im Schnitt über alle Leipziger."""
-        r = self.reach
-        return (r["einwohner"] * r[f"erreichbar_{window}"]).sum() / self.population
+    def friends_mean(self, column: str) -> float:
+        """Weg zu Freunden im Schnitt, gewichtet mit den möglichen Freundespaaren."""
+        ok = self.pairs[~self.pairs["gedeckelt"]]
+        return float(np.average(ok[column], weights=ok["freundespaare"]))
 
-    def edge(self, window: str, best: bool) -> tuple[str, int]:
-        column = self.reach[f"erreichbar_{window}"]
-        row = self.reach.loc[column.idxmax() if best else column.idxmin()]
-        return row["ortsteil"], int(row[f"erreichbar_{window}"])
+    def good(self, group: str, night: str, hour: int) -> float:
+        """Anteil der Wege, die zu dieser Stunde noch so schnell sind wie am Tag, in Prozent."""
+        h = self.hourly
+        return float(h.loc[(h["gruppe"] == group) & (h["nacht"] == night) & (h["stunde"] == hour),
+                           "anteil_noch_gut"].iloc[0])
 
-    def near(self, window: str, minutes: int) -> float:
-        """Anteil der Einwohner mit einer Abfahrt in so vielen Gehminuten, in Prozent."""
-        part = self.stops[self.stops["zeitfenster"] == window]
-        return (part["einwohner"] * part[f"anteil_{minutes}_gehminuten"]).sum() / part["einwohner"].sum()
+    def best_line(self) -> pd.Series:
+        """Die einzelne Linie mit dem größten Nutzen je Fahrzeugstunde."""
+        lines = self.measures[self.measures["art"] == "Linie"]
+        return lines.loc[lines["minuten_je_10_fahrzeugstunden"].idxmax()]
 
     def hours(self, day: str, hours: range, column: str) -> float:
         part = self.day[(self.day["tag"] == day) & self.day["stunde"].isin(hours)]
@@ -335,7 +380,7 @@ def _page(f: Facts, key: str, body: str, at: dict) -> str:
 def cover_page(f: Facts, at: dict) -> str:
     parts = list(dict.fromkeys(part for _, part, _, _ in CHAPTERS))
     halves = ""
-    for group in (parts[:2], parts[2:]):
+    for group in (parts[:3], parts[3:]):
         halves += "<div>"
         for part in group:
             halves += f"<h3>{part}</h3>" + "".join(
@@ -345,22 +390,19 @@ def cover_page(f: Facts, at: dict) -> str:
         halves += "</div>"
     toc = f'<div class="halves">{halves}</div>'
     return f"""<section class="page cover">
-  <div class="kicker"><span>Bus und Bahn in Leipzig</span><span class="right">Bericht · Fahrplanstand {f.feed_date}</span></div>
+  <div class="kicker"><span>Bus und Bahn in Leipzig bei Nacht</span><span class="right">Bericht · Fahrplanstand {f.feed_date}</span></div>
   <div class="bar"><span style="background: var(--blue)"></span><span style="background: #9ec5f4"></span>
     <span style="background: var(--orange)"></span><span style="background: var(--night)"></span></div>
   <h1>{TITLE}</h1>
-  <p class="subtitle">Für alle 63 Ortsteile gerechnet: Wie viele Menschen erreicht man in
-  30 Minuten von Tür zu Tür, am Tag, in der Nacht und am Wochenende? Und kommt man nachts aus
-  den Ausgehvierteln nach Hause?</p>
+  <p class="subtitle">Wie lange dauern nachts der Heimweg vom Ausgehen und der Weg zu
+  Freunden, ab wann wird es zäh, und was brächte im Nachtnetz am meisten?</p>
   <div class="about">
-    <p><b>Worum es geht.</b> Ob ein Ortsteil gut angebunden ist, hängt nicht nur davon ab, ob
-    dort eine Haltestelle steht, sondern wohin man von ihr in vertretbarer Zeit kommt. Dieser
-    Bericht rechnet das aus dem veröffentlichten Fahrplan aus: für jede bewohnte Ecke der Stadt,
-    für jede Stunde des Tages und mit einem Maß, das jeder versteht.</p>
+    <p><b>Worum es geht.</b> Tagsüber ist Leipzig mit Bus und Bahn dicht verbunden, nachts
+    fahren meist nur die Nachtbusse, einmal in der Stunde. Der Bericht rechnet aus, was das für
+    die Wege heißt, die man nachts macht, mit dem Tag als Vergleich.</p>
     <p><b>Woher die Zahlen kommen.</b> Aus dem Soll-Fahrplan des Mitteldeutschen
-    Verkehrsverbunds (Straßenbahn, Bus, S-Bahn und Zug), den Einwohnerzahlen des Zensus 2022 im
-    100-Meter-Raster und OpenStreetMap. Alle Daten sind offen, der Rechenweg steht ab Seite
-    {at["tech"]}.</p>
+    Verkehrsverbunds, dem Zensus 2022 im 100-Meter-Raster und den Lokalen in OpenStreetMap.
+    Alle Daten sind offen, der Rechenweg steht auf Seite {at["tech"]}.</p>
     <p><b>Was der Bericht nicht ist.</b> Ein unabhängiges Studienprojekt, nicht im Auftrag der
     Stadt, der LVB oder des MDV. Er zählt keine Fahrgäste und kennt keine Verspätungen: Er
     zeigt, was der Fahrplan verspricht. Was daraus folgt und was nicht, steht auf Seite
@@ -373,93 +415,98 @@ def cover_page(f: Facts, at: dict) -> str:
 
 
 def overview_page(f: Facts, at: dict) -> str:
-    day, sunday, night = f.city("tagsüber"), f.city("wochenende"), f.city("nachts")
-    (best, most), (worst, least) = f.edge("tagsüber", True), f.edge("tagsüber", False)
-    share = lambda value: de(100 * value / f.population)  # noqa: E731
     q = f.quarters
     extra = q["mittel_nacht_spontan_min"] - q["mittel_tag_min"]
-    plan_night, spont_night = f.hours("Dienstag", range(4), "geplant"), f.hours("Dienstag", range(4), "spontan")
+    fine = q[q["anteil_nacht_geplant"] >= q["anteil_tag"] - 5]
+    day, night = f.friends_mean("tag_min"), f.friends_mean("nacht_spontan_min")
+    weekend, workday = "Samstag auf Sonntag", "Dienstag auf Mittwoch"
+    net, best = f.measures.iloc[0], f.best_line()
     top = f.relations.iloc[0]
-    tiles = _tiles([(de(day), f"Menschen erreicht man im Schnitt an einem Dienstagmorgen ({share(day)} % der Stadt)"),
-                    (de(sunday), f"am Sonntagvormittag ({share(sunday)} %)"),
-                    (de(night), f"in der Nacht auf Dienstag ({share(night)} %), so viele wie zu Fuß"),
-                    (f"× {de(most / least)}", f"liegt zwischen {best} und {worst}")], night=(2,))
+    trips = f.heads["netz_tag_nacht"]["kacheln"][0][0].split(" → ")
+    tiles = _tiles([(f"{de(f.good('Freunde', weekend, 23))} %", "der Wege zu Freunden sind am Wochenende "
+                     "um 23 Uhr noch so schnell wie am Tag"),
+                    (f"+{de(night - day)} Min.", f"dauert der Weg zu Freunden nachts im Schnitt: "
+                     f"{de(night)} statt {de(day)}"),
+                    (f"{de(f.kinds.loc['gleiche Seite', 'anteil_wie_zu_fuss'])} %", "der Wege auf derselben "
+                     "Stadtseite sind nachts nicht schneller als zu Fuß"),
+                    (f"−{de(net['freunde_gespart_min'], 1)} Min.", "je Weg mit Nachtbussen alle 30 Minuten")],
+                   night=(0, 1, 2))
     return _page(f, "overview", f"""
   <h1>Das Wichtigste auf einer Seite</h1>
-  <p class="lead">Die Kennzahl des Berichts: Wie viele der {de(f.population)} Leipzigerinnen und
-  Leipziger wohnen so, dass man sie in 30 Minuten von Tür zu Tür erreicht, mit Fußweg, Warten,
-  Fahren und Umsteigen?</p>
+  <p class="lead">Am Samstagnachmittag fahren in Leipzig in einer Stunde {trips[0]} Busse und
+  Bahnen, um 2 Uhr nachts {trips[1]}. Dieser Bericht rechnet aus, was das für die Wege bedeutet, die man nachts
+  wirklich macht: vom Ausgehen nach Hause und zu Freunden in einem anderen Viertel.</p>
   {tiles}
   <ol class="findings">
-    <li><div><b>Am Tag erreicht man ein knappes Viertel der Stadt.</b> Dienstags zwischen 7 und
-    9 Uhr sind es im Schnitt {de(day)} Menschen, sonntags zwischen 10 und 12 Uhr {de(sunday)}.
-    (Seite {at["reach"]})</div></li>
-    <li><div><b>Zwischen Zentrum und Rand liegt der Faktor {de(most / least)}.</b> Im Ortsteil
-    {best} erreicht man tagsüber {de(most)} Menschen, in {worst} {de(least)}. (Seite
-    {at["ranking"]})</div></li>
-    <li><div><b>In der Nacht unter der Woche hilft der Nahverkehr nur, wenn man den Fahrplan
-    kennt.</b> Wer zwischen 1 und 3 Uhr einfach losgeht, erreicht {de(night)} Menschen; ganz ohne
-    Bus und Bahn, nur zu Fuß, wären es {de(f.walk)}. (Seite {at["reach"]})</div></li>
-    <li><div><b>Mit Blick auf den Fahrplan verdoppelt sich die Reichweite in der Nacht.</b> Wer
-    zwischen 0 und 4 Uhr passend zur Abfahrt geht, erreicht am Dienstag {de(plan_night)} statt
-    {de(spont_night)} Menschen. (Seite {at["profile"]})</div></li>
+    <li><div><b>Am Wochenende wird es ab 23 Uhr zäh.</b> Um 23 Uhr ist nur noch gut die Hälfte
+    der Wege zu Freunden so schnell wie am Samstagnachmittag, um Mitternacht jeder vierte, um
+    3 Uhr {de(f.good("Freunde", weekend, 27))} %. Unter der Woche hält das Netz etwa eine Stunde
+    länger, danach fährt fast nichts. (Seite {at["closing"]})</div></li>
+    <li><div><b>Der Weg zu Freunden dauert nachts im Schnitt {de(night - day)} Minuten
+    länger,</b> {de(night)} statt {de(day)}. Auf derselben Stadtseite ist man bei
+    {de(f.kinds.loc["gleiche Seite", "anteil_wie_zu_fuss"])} % der Wege zu Fuß genauso schnell.
+    (Seite {at["friends"]})</div></li>
     <li><div><b>Aus den Ausgehvierteln dauert der Heimweg nachts {de(extra.min())} bis
-    {de(extra.max())} Minuten länger als am Tag,</b> wenn man spontan geht. Das Fahrrad ist aus
-    jedem der acht Viertel schneller. (Seite {at["home"]})</div></li>
-    <li><div><b>Am meisten fehlt nachts zwischen den Vierteln, nicht ins Zentrum.</b> An der
-    Spitze der Rangliste steht {_short(top["ausgehviertel"])} → {top["ortsteil"]}:
+    {de(extra.max())} Minuten länger als am Tag,</b> wenn man spontan geht. Wer passend zur
+    Abfahrt geht, kommt aus {len(fine)} der 8 Viertel fast so gut heim wie am Tag.
+    (Seite {at["home"]})</div></li>
+    <li><div><b>Am meisten fehlt zwischen den Vierteln, nicht ins Zentrum.</b> An der Spitze
+    der Rangliste steht {_short(top["ausgehviertel"])} → {top["ortsteil"]}:
     {de(top["nacht_spontan_min"])} Minuten in der Nacht, {de(top["tag_min"])} am Tag. (Seite
     {at["need"]})</div></li>
+    <li><div><b>Das Rad schlägt den Nachtbus auf jedem Weg,</b> aus jedem Ausgehviertel und
+    zwischen allen Ortsteilen. (Seite {at["race"]})</div></li>
+    <li><div><b>Die Zeit kostet das Warten, nicht die Fahrt.</b> Nachtbusse alle 30 statt alle
+    60 Minuten machen jeden Weg zu Freunden im Schnitt {de(net["freunde_gespart_min"], 1)}
+    Minuten kürzer. Je eingesetzter Fahrzeugstunde bringt {_line(best["massnahme"])} am meisten,
+    wenn er nachts weiterfährt. (Seite {at["measures"]})</div></li>
   </ol>
   <div class="block"><h2>Sechs Begriffe, die immer wieder vorkommen</h2>
   <div class="terms">
     <div><b>Von Tür zu Tür.</b> Eine Reise beginnt und endet an der Haustür: Fußweg zum Halt,
     Warten, Fahren, Umsteigen, Fußweg zum Ziel.</div>
-    <div><b>Erreichbare Einwohner.</b> Alle Menschen, deren Wohnort man so in höchstens
-    30 Minuten erreicht. Wo viele wohnen, sind auch Läden, Ärzte und Freunde.</div>
-    <div><b>Spontan.</b> Man geht los, wann man will. Ein Ziel zählt, wenn es bei mehr als der
-    Hälfte aller Startzeiten in 30 Minuten klappt.</div>
-    <div><b>Nach Fahrplan.</b> Man schaut vorher nach und geht passend zur Abfahrt. Ein Ziel
-    zählt, wenn es bei mindestens einer Startzeit der Stunde klappt.</div>
+    <div><b>Spontan.</b> Man geht los, wann man will, ohne auf den Fahrplan zu schauen. Gezählt
+    wird die übliche Reisezeit über alle Startzeiten.</div>
+    <div><b>Nach Fahrplan.</b> Man schaut vorher nach und geht passend zur besten Abfahrt der
+    Stunde. Das Warten im Lokal oder in der Wohnung zählt nicht.</div>
+    <div><b>Zäh.</b> Ein Weg ist zäh, wenn er mehr als {de(config.SCHLUSS_EXTRA_MIN)} Minuten
+    länger dauert als am Samstagnachmittag. Schluss ist die Stunde, ab der er zäh ist.</div>
     <div><b>Ausgehpotenzial.</b> Die Einwohner eines Ortes, nach Alter gewichtet: Jüngere
     zählen mehr, weil sie öfter nachts unterwegs sind. Eine Annahme, keine Messung.</div>
-    <div><b>Verlorene Stunden.</b> Wie viel länger der Heimweg nachts dauert als am Tag, mal
-    die Menschen, die ihn fahren könnten. Zeigt, wo der Nachholbedarf am größten ist.</div>
+    <div><b>Verlorene Stunden.</b> Wie viel länger ein Weg nachts dauert als am Tag, mal die
+    Menschen, die ihn machen könnten. Zeigt, wo der Nachholbedarf am größten ist.</div>
   </div></div>""", at)
 
 
 def method_page(f: Facts, at: dict) -> str:
-    windows = config.TIME_WINDOWS
-    when = "; ".join(f"{name}: {plots.WEEKDAYS[day.weekday()]}, {_date(day)}, {int(lo[:2])} bis {int(hi[:2])} Uhr"
-                     for name, (day, lo, hi) in windows.items())
+    nights = " und ".join(f"auf {plots.WEEKDAYS[day.weekday()]}" for day, *_ in config.HOME_NIGHTS)
     return _page(f, "method", f"""
-  {_figure(f, "reichweite_beispiel")}
+  {_figure(f, "heimweg_beispiel")}
   <div class="cols">
     <h3>Eine Reise, wie man sie wirklich macht</h3>
     <p>Gerechnet wird von Tür zu Tür: zu Fuß zur Haltestelle, warten, fahren, wenn nötig
     umsteigen, zu Fuß zum Ziel. Ist Laufen schneller als jede Verbindung, läuft man ganz. Das
-    Bild zeigt das für einen Start in Lausen, an der Endstelle der Linie 1: Blau sind alle
-    bewohnten Orte, die man in 30 Minuten erreicht.</p>
+    Bild zeigt das für einen Heimweg aus dem Ausgehviertel an der Karl-Liebknecht-Straße.</p>
     <h3>Startpunkte und Ziele</h3>
-    <p>Die Stadt ist in Felder von 100 mal 100 Metern geteilt. In {de(STAND["zellen"])} davon
-    wohnen laut Zensus 2022 Menschen, zusammen {de(f.population)}. Jedes bewohnte Feld ist
-    einmal Start und für alle anderen Ziel. Der Wert eines Ortsteils ist der Durchschnitt über
-    seine Einwohner.</p>
-    <h3>Warum 30 Minuten?</h3>
-    <p>Eine halbe Stunde ist ein Weg, den man im Alltag ohne Zögern macht: zur Arbeit, zum
-    Arzt, zu Freunden. Länger als das, und man überlegt, ob man fährt.</p>
-    <h3>Wann man losgeht, entscheidet mit</h3>
-    <p>Wer die Bahn gerade verpasst, braucht länger. Deshalb startet die Rechnung in jedem
-    Zeitfenster alle {config.START_STEP_MIN} Minuten neu. „Spontan“ zählt ein Ziel, wenn es bei
-    mehr als der Hälfte dieser Starts klappt, „nach Fahrplan“, wenn es bei mindestens einem
-    klappt. Am Tag liegen beide nah beieinander, nachts weit auseinander.</p>
-    <h3>Drei Zeitfenster, dann jede Stunde</h3>
-    <p>Die Karten vergleichen drei Zeitfenster ({when}). Die Woche liegt außerhalb von Ferien
-    und Feiertagen. Seite {at["profile"]} rechnet dasselbe für jede einzelne Stunde.</p>
-    <h3>Fußwege</h3>
+    <p>Die Stadt ist in Felder von 100 mal 100 Metern geteilt; in {de(STAND["zellen"])} davon
+    wohnen laut Zensus 2022 zusammen {de(f.population)} Menschen. Gestartet wird in den acht
+    Ausgehvierteln (Heimweg) und in jedem der 63 Ortsteile (zu Freunden).</p>
+    <h3>Welche Nächte</h3>
+    <p>Die Nächte {nights}, jeweils 0 bis 4 Uhr, verglichen mit dem Samstagnachmittag (14 bis
+    16 Uhr). Wann Schluss ist, wird stündlich von 18 bis 6 Uhr gerechnet, auch in der Nacht
+    auf Mittwoch. Die Woche vom 23. bis 29.11.2026 hat keine Ferien und Feiertage.</p>
+    <h3 class="next">Wann man losgeht, entscheidet mit</h3>
+    <p>Wer den Bus gerade verpasst, wartet nachts eine Stunde. Deshalb startet die Rechnung alle
+    {config.START_STEP_MIN} Minuten neu. „Spontan“ ist die übliche Reisezeit über alle diese
+    Starts (der Median), „nach Fahrplan“ die beste Verbindung der Stunde. Am Tag liegen beide
+    nah beieinander, nachts weit auseinander, wie das Bild zeigt.</p>
+    <h3>Fußwege und Rad</h3>
     <p>Gehzeiten sind aus der Luftlinie geschätzt: {de(config.WALK_SPEED_M_PER_MIN * 0.06, 1)} km/h
-    und {de(100 * (config.WALK_DETOUR - 1))} % Umweg, weil niemand quer durch Häuser läuft. Zu
-    einer Haltestelle läuft in dieser Rechnung niemand länger als {de(config.MAX_WALK_MIN)} Minuten.</p>
+    und {de(100 * (config.WALK_DETOUR - 1))} % Umweg, weil niemand quer durch Häuser läuft. Das Rad
+    fährt denselben Umweg mit {de(config.BIKE_SPEED_M_PER_MIN * 0.06)} km/h, plus
+    {de(config.BIKE_EXTRA_MIN)} Minuten zum Auf- und Abschließen.</p>
+    <p>Wege in Ortsteile mit vielen jungen Leuten zählen mehr: Dafür steht das
+    Ausgehpotenzial (Seite {at["quarters"]}).</p>
   </div>
   <div class="block"><h2>Eine Reise in ihren Teilen</h2></div>
   <div class="trip">
@@ -472,118 +519,6 @@ def method_page(f: Facts, at: dict) -> str:
   </div>
   <p class="text">Alle Teile zusammen sind die Reisezeit von Tür zu Tür. Das Warten gehört dazu:
   Es ist der Teil, der sich zwischen Tag und Nacht am stärksten ändert.</p>""", at)
-
-
-def stops_page(f: Facts, at: dict) -> str:
-    names = {"tagsüber": "tagsüber (Dienstag, 7 bis 9 Uhr)", "Wochenende": "Wochenende (Sonntag, 10 bis 12 Uhr)",
-             "nachts": "nachts (Dienstag, 1 bis 3 Uhr)"}
-    rows = [[label, f"{de(f.near(w, 5), 1)} %", f"{de(f.near(w, 15), 1)} %"] for w, label in names.items()]
-    wide = f.stops.pivot(index="ortsteil", columns="zeitfenster")
-    worst = wide.sort_values(("anteil_5_gehminuten", "nachts")).head(5)
-    far = [[name, de(row[("einwohner", "nachts")]), f'{de(row[("anteil_5_gehminuten", "tagsüber")])} %',
-            f'{de(row[("anteil_5_gehminuten", "nachts")])} %', f'{de(row[("anteil_15_gehminuten", "nachts")])} %',
-            de(row[("abfahrten_pro_stunde", "nachts")], 1)] for name, row in worst.iterrows()]
-    night = f.stops[f.stops["zeitfenster"] == "nachts"]
-    cut = night[night["anteil_15_gehminuten"] < 5]
-    day = f.stops[f.stops["zeitfenster"] == "tagsüber"]
-    most, least = day.loc[day["abfahrten_pro_stunde"].idxmax()], day.loc[day["abfahrten_pro_stunde"].idxmin()]
-    return _page(f, "stops", f"""
-  {_figure(f, "weg_zur_haltestelle")}
-  <div class="cols" style="margin-top: 2mm">
-    <h3>Was das Bild zeigt</h3>
-    <p>Die einfachste Frage zuerst: Wie weit ist es von der Haustür zur nächsten Haltestelle,
-    an der im Zeitfenster überhaupt etwas abfährt? Ein Halt ohne Abfahrt in den zwei Stunden
-    zählt nicht.</p>
-    <h3 class="next">Was daraus folgt</h3>
-    <ul>
-      <li><b>Am Tag ist fast jeder versorgt.</b> {de(f.near("tagsüber", 5))} von 100 Leipzigern
-      haben eine Abfahrt in fünf Gehminuten. In 15 Gehminuten sind es {rows[0][2]}, am Sonntag
-      {rows[1][2]}, nachts {rows[2][2]}.</li>
-      <li><b>Nachts sind {len(cut)} Ortsteile ganz abgehängt.</b> In {", ".join(cut["ortsteil"])}
-      (zusammen {de(cut["einwohner"].sum())} Einwohner) liegt zwischen 1 und 3 Uhr für so gut
-      wie niemanden eine Abfahrt in 15 Gehminuten.</li>
-      <li><b>Wie oft etwas fährt, unterscheidet sich um den Faktor
-      {de(most["abfahrten_pro_stunde"] / least["abfahrten_pro_stunde"])}.</b> Im Ortsteil
-      {most["ortsteil"]} fahren tagsüber in fünf Gehminuten im Schnitt
-      {de(most["abfahrten_pro_stunde"])} Fahrten pro Stunde ab (alle Linien und Richtungen), in
-      {least["ortsteil"]} {de(least["abfahrten_pro_stunde"], 1)}.</li>
-    </ul>
-  </div>
-  <div class="block"><h2>Die fünf Ortsteile mit dem weitesten Weg zur Abfahrt bei Nacht</h2></div>
-  {_table(["Ortsteil", "Einwohner", "tagsüber in 5 Gehminuten", "nachts in 5 Gehminuten",
-           "nachts in 15 Gehminuten", "Fahrten je Stunde, nachts"], far)}
-  <p class="small">Anteil der Einwohner des Ortsteils. Eine Haltestelle in der Nähe sagt noch
-  nicht, wohin man von ihr kommt: Das klärt die nächste Seite.</p>""", at)
-
-
-def reach_page(f: Facts, at: dict) -> str:
-    windows = [("tagsüber", "tagsüber (Di, 7 bis 9 Uhr)"), ("wochenende", "Wochenende (So, 10 bis 12 Uhr)"),
-               ("nachts", "nachts (Di, 1 bis 3 Uhr)")]
-    rows = []
-    for key, label in windows:
-        (best, most), (worst, least) = f.edge(key, True), f.edge(key, False)
-        rows.append([label, f"{de(f.city(key))} ({de(100 * f.city(key) / f.population)} %)",
-                     f"{best}: {de(most)}", f"{worst}: {de(least)}"])
-    median = f.reach["nachts_in_prozent_vom_tag"].median()
-    centre = f.reach.loc[f.reach["erreichbar_tagsüber"].idxmax()]
-    flat = f.reach.loc[f.reach["nachts_in_prozent_vom_tag"].idxmax()]
-    return _page(f, "reach", f"""
-  {_figure(f, "reichweite_karten")}
-  {_table(["Zeitfenster", "Stadtweit im Schnitt erreichbar", "Bester Ortsteil", "Schlechtester Ortsteil"], rows)}
-  <div class="cols" style="margin-top: 2mm">
-    <ul>
-      <li><b>Die Reichweite fällt von innen nach außen.</b> Dunkelblau sind die Innenstadt und
-      die dicht bebauten Viertel ringsum. Orange sind Orte am Rand, von denen aus man in
-      30 Minuten weniger als 10.000 Menschen erreicht.</li>
-      <li><b>Am Sonntag bleibt das Muster, eine Stufe heller.</b> Die Stadt verliert gegenüber
-      dem Dienstagmorgen {de(100 - 100 * f.city("wochenende") / f.city("tagsüber"))} % ihrer
-      Reichweite.</li>
-      <li><b>Dienstagnacht bringt der Nachtverkehr spontan nichts.</b> Im Schnitt sind
-      {de(f.city("nachts"))} Menschen erreichbar, rein zu Fuß wären es {de(f.walk)}. Die
-      Nachtbusse fahren stündlich: Wer zu einer beliebigen Zeit losgeht, wartet meist zu lange,
-      um in 30 Minuten weiter zu kommen als zu Fuß.</li>
-      <li><b>Das liegt auch an der Messregel.</b> „Spontan“ verlangt, dass es bei mehr als der
-      Hälfte der Starts klappt. Wer sich nach dem Fahrplan richtet, kommt nachts deutlich
-      weiter (Seite {at["profile"]}).</li>
-      <li><b>Wer am Tag viel hat, verliert nachts am meisten.</b> Der mittlere Ortsteil behält
-      nachts {de(median)} % seiner Reichweite vom Tag, {centre["ortsteil"]} nur
-      {de(centre["nachts_in_prozent_vom_tag"])} %. In {flat["ortsteil"]} ändert die Nacht fast
-      nichts: Auch am Tag kommt man dort in 30 Minuten kaum weiter, als die Füße tragen.</li>
-    </ul>
-  </div>""", at)
-
-
-def ranking_page(f: Facts, at: dict) -> str:
-    table = f.reach.sort_values("rang_tagsüber")
-    row = lambda r: [f'{int(r["rang_tagsüber"])}. {r["ortsteil"]}', de(r["erreichbar_tagsüber"]),  # noqa: E731
-                     de(r["erreichbar_nachts"])]
-    head = ["Ortsteil", "tagsüber", "nachts"]
-    half = table[table["erreichbar_tagsüber"] >= f.city("tagsüber")]
-    return _page(f, "ranking", f"""
-  {_head(f, "reichweite_rangliste")}
-  <div class="side" style="grid-template-columns: 112mm 1fr">
-    {_image(f, "reichweite_rangliste")}
-    <div class="text">
-      <h3>Was das Bild zeigt</h3>
-      <p>Alle 63 Ortsteile, sortiert nach der Reichweite am Dienstagmorgen. Jede Zeile zeigt
-      drei Werte: Tag, Sonntag und Nacht.</p>
-      <h3>Die fünf besten</h3>
-      {_table(head, [row(r) for _, r in table.head(5).iterrows()])}
-      <h3>Die fünf schwächsten</h3>
-      {_table(head, [row(r) for _, r in table.tail(5).iterrows()])}
-      <h3>Was daraus folgt</h3>
-      <ul>
-        <li><b>Die Rangliste fällt steil.</b> Nur {len(half)} der 63 Ortsteile liegen über dem
-        Schnitt der Stadt von {de(f.city("tagsüber"))}.</li>
-        <li><b>Unten stehen eingemeindete Dörfer.</b> Dort wohnen wenige Menschen, und der nächste größere Ortsteil liegt
-        für eine halbe Stunde von Tür zu Tür oft schon zu weit weg.</li>
-        <li><b>Nachts rückt alles zusammen.</b> Weil spontan fast nur der Fußweg bleibt,
-        entscheidet dann, wie dicht ein Ortsteil bebaut ist, nicht mehr, welche Linie dort
-        fährt.</li>
-      </ul>
-      <p class="small">Alle Werte: <code>results/tables/reichweite.csv</code></p>
-    </div>
-  </div>""", at)
 
 
 def profile_page(f: Facts, at: dict) -> str:
@@ -610,7 +545,9 @@ def profile_page(f: Facts, at: dict) -> str:
   {_table(["Erreichbare Einwohner im Schnitt", *days], rows)}
   <div class="cols" style="margin-top: 2mm">
     <h3>Was das Bild zeigt</h3>
-    <p>Dieselbe Kennzahl für jede Stunde von Dienstag, Samstag und Sonntag, in beiden Lesarten:
+    <p>Zum Vergleich mit dem Tag eine einfache Kennzahl: Wie viele Leipziger wohnen so, dass
+    man sie in 30 Minuten von Tür zu Tür erreicht? Gerechnet für jede Stunde von Dienstag,
+    Samstag und Sonntag, in beiden Lesarten:
     spontan (man geht los, wann man will) und nach Fahrplan (man geht passend zur Abfahrt). Die
     Stunden 0 bis 4 am Samstag sind die Nacht von Freitag auf Samstag.</p>
     <p class="small">Zum Vergleich: Ganz ohne Bus und Bahn erreicht man zu Fuß {de(f.walk)} Menschen.</p>
@@ -653,7 +590,7 @@ def network_page(f: Facts, at: dict) -> str:
       einen anderen will, fährt zum Hauptbahnhof und wartet dort auf den Anschluss.</li>
       <li><b>Dünne Linien erklären die Nachtwerte.</b> Wo am Tag alle zehn Minuten etwas fährt,
       fährt nachts einmal in der Stunde etwas. Deshalb kommt weit, wer die Abfahrt kennt, und
-      kaum weiter als zu Fuß, wer einfach losgeht (Seite {at["profile"]}).</li>
+      kaum weiter als zu Fuß, wer einfach losgeht (Seite {at["race"]}).</li>
     </ul>
   </div>""", at)
 
@@ -716,6 +653,56 @@ def ranks_page(f: Facts, at: dict) -> str:
       </ul>
     </div>
   </div>""", at)
+
+
+def closing_page(f: Facts, at: dict) -> str:
+    nights = list(config.SCHLUSS_NIGHTS)
+    workday, friday, weekend = nights
+    hours = [22, 23, 24, 25, 26, 27, 28, 29]
+    clock = lambda hour: f"{hour % 24} Uhr"  # noqa: E731
+    rows = [[clock(h), *[f"{de(f.good('Freunde', n, h))} %" for n in nights]] for h in hours]
+    part = f.hourly[(f.hourly["gruppe"] == "Freunde") & (f.hourly["nacht"] == weekend)
+                    & (f.hourly["stunde"] >= 24)]
+    worst = part.loc[part["anteil_noch_gut"].idxmin()]
+    walk = f.hourly[(f.hourly["gruppe"] == "Freunde") & (f.hourly["nacht"] == workday)]
+    walk = walk.loc[walk["anteil_wie_zu_fuss"].idxmax()]
+    home = f.ends[(f.ends["gruppe"] == "Heimweg") & (f.ends["nacht"] == weekend)]
+    groups = "; ".join(f'um {when}: {", ".join(_short(name) for name in group["von"])}'
+                       for when, group in home.sort_values("schluss_stunde").groupby("schluss", sort=False))
+    return _page(f, "closing", f"""
+  {_figure(f, "schluss_kurve")}
+  <div class="side" style="grid-template-columns: 62mm 1fr; margin-top: 5mm">
+    <div class="text">
+      <h3>Noch so schnell wie am Tag</h3>
+      {_table(["Uhrzeit", "Di → Mi", "Fr → Sa", "Sa → So"], rows)}
+      <p class="small">Anteil der Wege zu Freunden, gewichtet mit den möglichen Freundespaaren.</p>
+    </div>
+    <div class="cols" style="margin-top: 0">
+      <h3>Was das Bild zeigt</h3>
+      <p>Alle Wege zu Freunden und vom Ausgehen nach Hause werden jede Stunde von 18 bis
+      6 Uhr gerechnet, in drei Nächten, jeweils spontan losgegangen. Ein Weg ist zäh, wenn er
+      mehr als {de(config.SCHLUSS_EXTRA_MIN)} Minuten länger dauert als am Samstagnachmittag.</p>
+      <h3>Was daraus folgt</h3>
+      <ul>
+        <li><b>Am Wochenende ist um 23 Uhr für fast die Hälfte der Wege Schluss.</b> Um
+        Mitternacht ist nur noch jeder vierte Weg so schnell wie am Tag
+        ({de(f.good("Freunde", weekend, 24))} %).</li>
+        <li><b>Unter der Woche hält das Netz eine Stunde länger</b> (23 Uhr:
+        {de(f.good("Freunde", workday, 23))} %), danach bricht es ein: Um
+        {walk["uhrzeit"]} ist man bei {de(walk["anteil_wie_zu_fuss"])} % der Wege zu Fuß genauso
+        schnell.</li>
+        <li><b>Die schlimmste Stunde ist {worst["uhrzeit"]}:</b> Am Wochenende sind dann
+        {de(worst["anteil_noch_gut"])} % der Wege so schnell wie am Tag.</li>
+        <li><b>Morgens erholt sich das Netz unter der Woche um 4 Uhr</b>
+        ({de(f.good("Freunde", workday, 28))} %), am Sonntag erst langsam (5 Uhr:
+        {de(f.good("Freunde", weekend, 29))} %).</li>
+        <li><b>Freitag- und Samstagnacht verlaufen fast gleich.</b></li>
+      </ul>
+    </div>
+  </div>
+  <div class="note" style="margin-top: 4mm"><b>Heimweg aus den Ausgehvierteln, Nacht auf
+  Sonntag.</b> Schluss für die Hälfte der Ziele ist {groups}. Im Zentrum fährt also eine Stunde
+  länger etwas Brauchbares als am Rand der Innenstadt.</div>""", at)
 
 
 def quarters_page(f: Facts, at: dict) -> str:
@@ -858,6 +845,90 @@ def race_page(f: Facts, at: dict) -> str:
   nicht an den Gewichten, der genaue Platz einer Verbindung schon.</p>""", at)
 
 
+def friends_page(f: Facts, at: dict) -> str:
+    k = f.kinds
+    names = {"Mitte": "durch die Mitte", "gleiche Seite": "auf derselben Stadtseite",
+             "quer": "quer durch die Stadt"}
+    rows = [[names[kind], de(r["paare"]), f'{de(r["tag_min"])} min', f'{de(r["nacht_spontan_min"])} min',
+             f'+{de(r["aufschlag_nachts"])} min', f'{de(r["anteil_wie_zu_fuss"])} %']
+            for kind, r in k.loc[["Mitte", "gleiche Seite", "quer"]].iterrows()]
+    day, night = f.friends_mean("tag_min"), f.friends_mean("nacht_spontan_min")
+    worst = f.friends.head(5)
+    centre = f.friends.set_index("ortsteil").loc["Zentrum", "aufschlag_nachts"]
+    ex = f.pairs.iloc[0]
+    ok = f.pairs[~f.pairs["gedeckelt"]]
+    bike = (ok["rad_min"] < ok["nacht_spontan_min"]).mean()
+    return _page(f, "friends", f"""
+  {_figure(f, "viertel_freunde")}
+  <div class="cols" style="margin-top: 3mm">
+    <ul>
+      <li><b>Im Schnitt dauert der Weg nachts {de(night - day)} Minuten länger,</b>
+      {de(night)} statt {de(day)}.</li>
+      <li><b>Am stärksten trifft es</b> {", ".join(f'{r.ortsteil} (+{de(r.aufschlag_nachts)})' for r in worst.itertuples())}.
+      Vom Zentrum aus sind es +{de(centre)}.</li>
+      <li><b>Auf derselben Stadtseite ist man nachts bei
+      {de(k.loc["gleiche Seite", "anteil_wie_zu_fuss"])} % der Paare nicht schneller als zu
+      Fuß.</b> Beispiel: {ex["von"]} → {ex["nach"]} dauert am Nachmittag {de(ex["tag_min"])}
+      Minuten, nachts {de(ex["nacht_spontan_min"])}, zu Fuß {de(ex["zu_fuss_min"])}. Nach
+      Fahrplan sind es {de(ex["nacht_geplant_min"])}: Das meiste ist Warten.</li>
+      <li><b>Das Rad ist nachts {"bei jedem Paar" if bike == 1 else f"bei {de(100 * bike)} % der Paare"}
+      schneller</b> als Bus und Bahn.</li>
+    </ul>
+  </div>
+  <h3 style="margin-top: 1mm">Mitte, gleiche Seite, quer: Wo die Nacht am meisten kostet</h3>
+  {_table(["Lage des Paars", "Paare", "Samstag­nachmittag", "nachts spontan", "Aufschlag",
+           "nachts wie zu Fuß"], rows)}
+  <p class="text"><b>Quer durch die Stadt verliert man die meisten Minuten, aber nicht mehr als
+  die anderen im Verhältnis:</b> Alle drei Arten werden nachts etwa
+  {de(k["faktor_nacht"].mean(), 1)}-mal so lang. Die Vermutung, dass vor allem Querverbindungen
+  zusammenbrechen, bestätigt sich so nicht.</p>
+  <p class="small">Mitte: ein Ende höchstens 2 km vom Hauptbahnhof; quer: vom Hauptbahnhof aus
+  mindestens 60° auseinander. Start ist der Wohnschwerpunkt eines Ortsteils, Ziel sind alle
+  bewohnten Felder des anderen, gewichtet mit den möglichen Freundespaaren.
+  {de(int(f.pairs["gedeckelt"].sum()))} von {de(len(f.pairs))} Paaren fehlen, weil nachts mehr als
+  ein Viertel des Ziels nicht in {config.VISIT_BUDGET_MIN} Minuten ankommt (fast alle am Stadtrand).</p>""", at)
+
+
+def measures_page(f: Facts, at: dict) -> str:
+    m = f.measures
+    net, best = m.iloc[0], f.best_line()
+    pct = lambda value: f"{de(value)} %"  # noqa: E731
+    first = lambda text, n=1: ", ".join(text.split(", ")[:n])  # noqa: E731
+    rows = [[_line(r["massnahme"]), first(r["gewinner"]), de(r["fahrzeugstunden"], 1),
+             f'{de(r["freunde_gespart_min"], 1)} min', pct(r["freunde_gut_nachher"]),
+             pct(r["heimweg_gut_nachher"])] for _, r in m.head(3).iterrows()]
+    rows.insert(0, ["heute", "", "", "", pct(net["freunde_gut_vorher"]), pct(net["heimweg_gut_vorher"])])
+    lines = m[m["art"] == "Linie"]
+    tram = lines[lines["massnahme"].map(lambda name: _line(name).startswith("Tram"))].iloc[0]
+    route = LINE_ROUTES.get(_line(best["massnahme"]), "")
+    return _page(f, "measures", f"""
+  {_figure(f, "massnahmen")}
+  <p class="text" style="margin-top: 3mm"><b>Was gerechnet wurde.</b> Der Fahrplan der Nacht auf
+  Sonntag bekommt zusätzliche Fahrten, dann werden alle Wege zu Freunden und alle Heimwege neu
+  gerechnet (0 bis 4 Uhr, spontan). Entweder fährt jede Nachtbusfahrt 30 Minuten später noch
+  einmal ({de(net["fahrten"])} Fahrten), oder eine der {len(lines)} LVB-Linien, die heute vor
+  {config.MEASURE_ALL_NIGHT_HOUR} Uhr endet, fährt stündlich bis {config.MEASURE_END_HOUR} Uhr
+  weiter. Aufwand: die Fahrzeugstunden, also die Fahrzeiten aller zusätzlichen Fahrten.</p>
+  {_table(["Maßnahme", "gewinnt am meisten", "Fahrzeug­stunden", "Weg zu Freunden kürzer",
+           "Wege zu Freunden wie am Tag", "Heimwege wie am Tag"], rows, text_columns=2)}
+  <div class="cols" style="margin-top: 3mm">
+    <ul>
+      <li><b>Nachtbusse alle 30 Minuten bringen mit Abstand am meisten.</b> Jeder Weg zu Freunden
+      wird im Schnitt {de(net["freunde_gespart_min"], 1)} Minuten kürzer, und mehr als doppelt so
+      viele Heimwege sind so schnell wie am Tag. Gewonnen wird beim Warten, nicht bei der Fahrt.</li>
+      <li><b>Je Fahrzeugstunde bringt {_line(best["massnahme"])} am meisten</b>
+      ({de(best["minuten_je_10_fahrzeugstunden"], 1)} Minuten je Weg und 10 Fahrzeugstunden,
+      die Nachtbusse {de(net["minuten_je_10_fahrzeugstunden"], 1)}). {route}</li>
+      <li><b>{_line(tram["massnahme"])} hilft dem Südosten,</b> der beim Weg zu Freunden am
+      schlechtesten abschneidet (Seite {at["friends"]}): {first(tram["gewinner"], 2)} schneller.</li>
+      <li><b>Eine einzelne Linie wirkt stadtweit klein</b> (unter 1 Minute je Weg), an ihrer
+      Strecke deutlich größer. Kosten und Nachfrage rechnet der Bericht nicht (Seite
+      {at["limits"]}).</li>
+    </ul>
+  </div>
+""", at)
+
+
 def check_page(f: Facts, at: dict) -> str:
     done = f.check is not None and "urteil_fuss" in f.check
     if done:
@@ -912,20 +983,20 @@ def check_page(f: Facts, at: dict) -> str:
 def limits_page(f: Facts, at: dict) -> str:
     items = [
         ("Der Fahrplan ist ein Versprechen", "Gerechnet wird mit dem Soll-Fahrplan. Verspätungen, "
-         "Ausfälle und verpasste Anschlüsse fehlen. Die echte Reichweite ist eher kleiner, vor "
+         "Ausfälle und verpasste Anschlüsse fehlen. Die echten Wege dauern eher länger, vor "
          "allem dort, wo man umsteigen muss."),
         ("Fußwege sind geschätzt", "Aus der Luftlinie mit einem festen Umweg. Flüsse, Bahndämme "
          "und fehlende Brücken kennt die Rechnung nicht; an solchen Stellen ist der echte Weg "
          "länger. Das Rad ist genauso geschätzt, mit 15 km/h."),
-        ("Die Messregel prägt die Nacht", "„Spontan“ verlangt mehr als die Hälfte der Starts. Bei "
-         "einem Bus pro Stunde schafft das kaum ein Ziel, auch wenn die Fahrt selbst kurz ist. "
-         "Deshalb stehen überall beide Lesarten nebeneinander."),
-        ("30 Minuten sind eine harte Grenze", "Ein Ziel in 29 Minuten zählt ganz, eines in 31 gar "
-         "nicht. Ortsteile knapp jenseits der Grenze zu einem großen Nachbarn schneiden "
-         "schlechter ab, als es sich anfühlt."),
-        ("Einwohner statt Ziele", "Gezählt werden Menschen an ihrem Wohnort, nicht Arbeitsplätze, "
-         "Schulen, Läden oder Ärzte. Und nur in Leipzig: Wer am Stadtrand schnell in Markkleeberg "
-         "oder Taucha ist, bekommt dafür nichts angerechnet."),
+        ("Spontan und nach Fahrplan sind zwei Extreme", "Wer nachts ausgeht, schaut oft aufs "
+         "Handy, wartet aber selten genau bis zur Abfahrt. Die Wahrheit liegt meist zwischen beiden "
+         "Lesarten; deshalb stehen überall beide nebeneinander."),
+        ("Freunde sind geschätzt", "Wer mit wem befreundet ist, weiß niemand. Die Paare sind nach "
+         "dem Ausgehpotenzial an beiden Enden gewichtet. Freundeskreise im eigenen Viertel, über "
+         "Uni oder Arbeit oder nach Markkleeberg und Taucha kommen nicht vor."),
+        ("Maßnahmen ohne Kosten und Nachfrage", "Die durchgerechneten Verbesserungen sagen, wie "
+         "viel Reisezeit sie sparen, nicht was sie kosten oder wie viele einsteigen. Die "
+         f"Zusatzfahrten übernehmen die Fahrzeiten von {config.MEASURE_TEMPLATE_HOUR} Uhr."),
         ("Eine Woche im November", f"Alle Werte gelten für den Fahrplan vom {f.feed_date} und die "
          "Woche vom 23. bis 29.11.2026, ohne Ferien und Feiertage. Baustellen und Umleitungen "
          "dieser Woche stecken mit drin."),
@@ -953,7 +1024,7 @@ def limits_page(f: Facts, at: dict) -> str:
   welche Annahmen darin stecken und in welche Richtung sie das Ergebnis verschieben.</p>
   <div class="terms" style="font-size: 8.5pt">{cells}</div>
   <div class="note" style="margin-top: 5mm"><b>Was trotzdem trägt.</b> Die großen Unterschiede:
-  Zentrum gegen Rand, Tag gegen Nacht, spontan gegen nach Fahrplan, Bus gegen Rad. Sie sind
+  Tag gegen Nacht, Wochenende gegen Werktag, spontan gegen nach Fahrplan, Bus gegen Rad. Sie sind
   um ein Vielfaches größer als jede der Unschärfen auf dieser Seite.</div>""", at)
 
 
@@ -981,7 +1052,11 @@ def tech_page(f: Facts, at: dict) -> str:
     <h3>Zahlen zum Nachrechnen</h3>
     <p>Jede Zahl im Text wird beim Drucken des Berichts aus den Tabellen in
     <code>results/tables</code> gelesen. Der Code ist in Python geschrieben und läuft auf einem
-    Laptop; alle Ergebnisse lassen sich mit sechs Befehlen neu erzeugen (README im Repo).</p>
+    Laptop; alle Ergebnisse lassen sich mit einem Befehl je Schritt neu erzeugen (README im
+    Repo).</p>
+    <h3>Maßnahmen</h3>
+    <p>Für jede Maßnahme wird der Fahrplan um die zusätzlichen Fahrten ergänzt und mit
+    demselben Rechner durchgerechnet wie der echte; verglichen wird nur mit diesem.</p>
     <h3>Tests</h3>
     <p>Der Code hat automatische Tests, die ohne Daten und ohne Internet laufen und bei jeder
     Änderung auf GitHub geprüft werden.</p>
@@ -1013,11 +1088,11 @@ def tech_page(f: Facts, at: dict) -> str:
   MDV. Schrift: Inter (SIL Open Font License).</p>""", at)
 
 
-BUILDERS = {"overview": overview_page, "method": method_page, "stops": stops_page, "reach": reach_page,
-            "ranking": ranking_page, "profile": profile_page, "network": network_page,
-            "timemap": timemap_page,
-            "ranks": ranks_page, "quarters": quarters_page, "home": home_page, "need": need_page,
-            "race": race_page, "check": check_page, "limits": limits_page, "tech": tech_page}
+BUILDERS = {"overview": overview_page, "method": method_page, "network": network_page,
+            "timemap": timemap_page, "closing": closing_page, "quarters": quarters_page,
+            "home": home_page, "need": need_page, "race": race_page, "friends": friends_page,
+            "measures": measures_page, "profile": profile_page, "ranks": ranks_page,
+            "check": check_page, "limits": limits_page, "tech": tech_page}
 
 
 def _glue(page: str) -> str:
@@ -1081,10 +1156,11 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Die Ergebnisse als PDF-Bericht drucken")
     parser.add_argument("target", type=Path, help="PDF-Datei, am besten unter /mnt/c")
     parser.add_argument("--screenshot", type=Path, help="zusätzlich ein PNG der Seiten")
-    parser.add_argument("--abbildungen", action="store_true", help="die Abbildungen neu zeichnen")
+    parser.add_argument("--abbildungen", nargs="*", choices=list(FIGURES), metavar="GRUPPE",
+                        help=f"Abbildungen neu zeichnen, ohne Angabe alle ({', '.join(FIGURES)})")
     args = parser.parse_args(argv)
-    if args.abbildungen or not HEADS_FILE.exists():
-        draw_figures()
+    if args.abbildungen is not None or not HEADS_FILE.exists():
+        draw_figures(args.abbildungen)
     print_pdf(document(Facts()), args.target, args.screenshot)
 
 

@@ -10,9 +10,9 @@ Der Tag dient dabei als Vergleich.
 ![Python 3.12](https://img.shields.io/badge/python-3.12-2a78d6)
 [![License: MIT](https://img.shields.io/badge/license-MIT-1baf7a)](LICENSE)
 
-> **Stand:** Umbau auf die Nacht als Kernfrage (November 2026). Fertig sind der Reisezeit-Rechner,
-> seine Prüfung an 15 Stichproben, der Heimweg aus den acht Ausgehvierteln, der Weg von Viertel
-> zu Viertel die Uhrzeit, ab der es zäh wird, und durchgerechnete Maßnahmen im Nachtnetz. Offen ist der Bericht.
+> **Stand:** fertig (November 2026). Reisezeit-Rechner, seine Prüfung an 15 Stichproben, der
+> Heimweg aus den acht Ausgehvierteln, der Weg von Viertel zu Viertel, die Uhrzeit, ab der es zäh
+> wird, durchgerechnete Maßnahmen im Nachtnetz und ein Bericht als PDF (17 Seiten) für Laien.
 > Unabhängiges Studienprojekt, nicht im Auftrag der Stadt, der LVB oder des MDV.
 
 <details>
@@ -40,7 +40,7 @@ it addresses the city of Leipzig.
 | 6 | Viertel zu Viertel: Freunde besuchen, Aufschlag der Nacht je Ortsteil-Paar, quer gegen durch die Mitte (`python -m anbindung.viertel`) | fertig |
 | 7 | Wann ist Schluss? Je Weg die Uhrzeit, ab der er mehr als 10 Minuten länger dauert als am Tag, drei Nächte stündlich (`python -m anbindung.schluss`) | fertig |
 | 8 | Was wäre, wenn: Nachtbusse alle 30 Minuten und 22 Tageslinien einzeln nachts weiter, mit geändertem Fahrplan durchgerechnet (`python -m anbindung.massnahmen`) | fertig |
-| 9 | Bericht als PDF für Laien und interaktive Karte | begonnen |
+| 9 | Bericht als PDF für Laien, 17 Seiten (`python -m anbindung.report <ziel.pdf>`) | fertig |
 
 Nebenergebnis: die 30-Minuten-Reichweite je Ortsteil, tagsüber und nachts (Karten und Tagesgang
 unten); sie zeigt, wie weit die Stadt nachts auseinanderrückt.
@@ -351,12 +351,12 @@ fehlen. Eine Abfahrt in der Nähe sagt noch nicht, wohin man damit kommt: Das kl
 
 ## Der Reisezeit-Rechner
 
-![Drei Karten von Leipzig: Welche bewohnten Zellen erreicht man von Lausen in 30 Minuten, tagsüber, nachts und am Sonntag](results/figures/reichweite_beispiel.png)
+![Drei Karten von Leipzig: Heimweg ab der Karl-Liebknecht-Straße am Samstagnachmittag, nachts spontan und nachts nach Fahrplan](results/figures/heimweg_beispiel.png)
 
 Eine Reise geht von Tür zu Tür: Fußweg zum Halt, Warten, Fahren mit Umsteigen, Fußweg zum
-Ziel. Wenn Laufen schneller ist, läuft man ganz. Das Beispiel startet in Lausen an der
-Endstelle der Linie 1: Tagsüber liegen 83.251 Leipziger in 30 Minuten Reichweite (14 %),
-sonntags 69.517 und nachts 20.081.
+Ziel. Wenn Laufen schneller ist, läuft man ganz. Das Beispiel ist der Heimweg aus dem
+Ausgehviertel an der Karl-Liebknecht-Straße: Am Samstagnachmittag wären 258.969 Leipziger in
+30 Minuten zu Hause (43 %), nachts spontan losgegangen 87.351, nach Fahrplan 217.837.
 
 So wird gerechnet:
 
@@ -430,12 +430,13 @@ python -m anbindung.gtfs   # lädt den aktuellen Fahrplan (15 MB) und gibt die K
 python -m anbindung.access            # Weg zur Haltestelle
 python -m anbindung.reach             # Reichweite in 30 Minuten je Ortsteil (rund 5 Minuten)
 python -m anbindung.reach tagesgang   # Reichweite für jede Stunde (rund eine Stunde)
-python -m anbindung.heimweg           # Ausgehviertel und Heimweg bei Nacht
+python -m anbindung.heimweg           # Ausgehviertel und Heimweg bei Nacht, mit Beispielkarte
 python -m anbindung.viertel           # Viertel zu Viertel: Freunde besuchen (rund 2 Minuten)
 python -m anbindung.schluss           # Wann ist Schluss? (rund 8 Minuten beim ersten Mal)
 python -m anbindung.massnahmen        # Maßnahmen im Nachtnetz (rund 17 Minuten; mit "schaubild" nur das Bild)
 python -m anbindung.schaubilder       # vier Schaubilder für den Bericht
 python -m anbindung.report "/mnt/c/Users/PC/Desktop/Projekte/OEPNV-Anbindung/Bericht.pdf"   # Bericht als PDF (druckt mit Chrome unter Windows)
+python -m anbindung.report ziel.pdf --abbildungen viertel schluss   # vorher Abbildungen neu zeichnen (ohne Gruppe: alle)
 pytest
 ```
 
