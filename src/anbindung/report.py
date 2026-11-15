@@ -8,7 +8,7 @@ das Bild zeigt und was daraus folgt. Alle Zahlen im Text kommen aus den Tabellen
 results/tables, bis auf die wenigen in STAND. Nach dem Drucken meldet eine
 Prüfung jede Seite, deren Text in die Fußzeile läuft.
 
-    python -m anbindung.report "/mnt/c/Users/PC/Desktop/Projekte/OEPNV-Anbindung/Bericht.pdf"
+    python -m anbindung.report "/mnt/c/Users/PC/Desktop/Projekte/OEPNV-Anbindung/Naechtliche-Erreichbarkeit_Leipzig_2026-11.pdf"
 """
 
 import argparse
@@ -24,12 +24,18 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from anbindung import config, gtfs, heimweg, menschen, nightlife, places, plots, reach, schaubilder, viertel
+from anbindung import (config, gtfs, heimweg, menschen, nightlife, places, plots, reach, schaubilder, titelbild,
+                       viertel)
 from anbindung.plots import de
 
 CHROME = "/mnt/c/Program Files/Google/Chrome/Application/chrome.exe"
 CHROME_PROFILE = r"C:\Users\PC\AppData\Local\Temp\anbindung-report-chrome"  # getrennt vom offenen Chrome
-TITLE = "Nachts mit Bus und Bahn durch Leipzig"
+TITLE = "Nächtliche Erreichbarkeit der Leipziger Ortsteile 2026"
+SUBTITLE = ("Nachts mit Bus und Bahn: Heimwege vom Ausgehen und Wege zu Freunden, Stunde für Stunde, "
+            "wo es zäh wird und welche Verbesserung im Nachtnetz den meisten Menschen hilft")
+AUTHOR, EDITION = "Fyn Knorn", "November 2026"
+SERIES, SERIES_NO = "Leipzig in Daten", 2  # gemeinsames Titelblatt aller Berichte, je Bericht ein Foto
+SIGNET = plots.REPORT_DIR / "signet.png"  # Zeichen der Reihe: Leipzig mit seinen 63 Ortsteilen
 REPO = "github.com/FynKnorn/leipzig-oepnv-anbindung"
 HEADS_FILE = plots.REPORT_DIR / "koepfe.json"  # was die Abbildungen ohne Kopf weglassen
 ABGLEICH_FILE = config.TABLES_DIR / "abgleich.csv"  # entsteht in Schritt 5 (anbindung.abgleich)
@@ -59,7 +65,7 @@ CSS = """
 @font-face { font-family: Inter; font-weight: 600; src: url(data:font/ttf;base64,{600}); }
 @font-face { font-family: Inter; font-weight: 700; src: url(data:font/ttf;base64,{700}); }
 :root { --ink: #0b0b0b; --secondary: #52514e; --muted: #898781; --line: #e8e7e1;
-        --tile: #f6f5f2; --blue: #2a78d6; --orange: #eb6834; --night: #33405a; }
+        --tile: #f6f5f2; --blue: #2a78d6; --orange: #eb6834; --night: #33405a; --navy: #17447e; }
 @page { size: A4; margin: 0; }
 * { box-sizing: border-box; }
 html, body { margin: 0; }
@@ -173,14 +179,33 @@ code { font: 500 7.6pt "Cascadia Mono", Consolas, monospace; background: var(--t
 .block { margin-top: 7mm; }
 .block > h2 { padding-bottom: 2mm; border-bottom: .5mm solid var(--ink); margin-bottom: 0; }
 
-.cover { padding-top: 13mm; }
-.cover .bar { display: flex; gap: 1.5mm; margin: 6mm 0 6mm; }
-.cover .bar span { height: 2.2mm; flex: 1; border-radius: 1mm; }
-.cover h1 { font-size: 36pt; line-height: 1.05; margin: 0 0 5mm; max-width: 160mm; }
-.cover .subtitle { font-size: 12.5pt; line-height: 1.45; color: var(--secondary);
-                   max-width: 165mm; margin: 0 0 7mm; }
-.cover .about { column-count: 3; column-gap: 7mm; font-size: 8.4pt; line-height: 1.55; }
-.cover .about p { break-inside: avoid; margin: 0; }
+.cover { padding: 0; }
+.cover .bild { height: 150mm; background: center / cover no-repeat; position: relative; }
+.cover .nennung { position: absolute; right: 4mm; bottom: 2.5mm; font-size: 6pt; color: rgba(255,255,255,.9);
+                  text-shadow: 0 0 2px rgba(0,0,0,.7); }
+.cover .balken { height: 2.2mm; background: var(--navy); }
+.cover .text { padding: 11mm 18mm 0; }
+.cover .reihe { display: flex; align-items: center; gap: 3mm; font: 600 8.4pt Inter; letter-spacing: .1em;
+                text-transform: uppercase; color: var(--navy); margin-bottom: 9mm; }
+.cover .reihe img { height: 9mm; }
+.cover .reihe small { font: 500 8.4pt Inter; letter-spacing: .1em; opacity: .7; }
+.cover h1 { font: 700 29pt/1.1 Inter; letter-spacing: -.025em; margin: 0 0 4.5mm; }
+.cover .subtitle { font-size: 12pt; line-height: 1.45; color: var(--secondary); max-width: 160mm; margin: 0; }
+.cover .autor { margin-top: 6mm; font-size: 10pt; color: var(--secondary); }
+.cover .autor b { color: var(--ink); font-weight: 600; }
+.meta { position: absolute; left: 18mm; right: 18mm; bottom: 13mm; display: grid;
+        grid-template-columns: 1fr 1fr 1fr; gap: 6mm; font-size: 7.4pt; line-height: 1.5;
+        border-top: .3mm solid var(--ink); padding-top: 3mm; color: var(--secondary); }
+.meta b { display: block; font: 600 6.4pt Inter; letter-spacing: .06em; text-transform: uppercase;
+          color: var(--muted); margin-bottom: .6mm; }
+.contents h1 { margin-top: 4.5mm; }
+.contents .about { column-count: 3; column-gap: 7mm; font-size: 8.2pt; line-height: 1.55; margin-top: 8mm;
+                   border-top: .3mm solid var(--ink); padding-top: 4mm; color: var(--secondary); }
+.contents .about p { break-inside: avoid; margin: 0 0 2mm; }
+.contents .about b { color: var(--ink); }
+.contents .zitat { position: absolute; left: 16mm; right: 16mm; bottom: 20mm; font-size: 7.8pt; line-height: 1.55;
+                   color: var(--secondary); border-top: .25mm solid var(--line); padding-top: 3mm; }
+.contents .zitat b { font: 600 6.6pt Inter; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .toc { margin-top: 5mm; }
 .toc > h2 { padding-bottom: 2.5mm; border-bottom: .5mm solid var(--ink); margin: 0; }
 .toc .flow { column-count: 2; column-gap: 10mm; }
@@ -396,7 +421,38 @@ def _page(f: Facts, key: str, body: str, at: dict) -> str:
             f"<span>{at[key]}</span></footer></section>")
 
 
+def _signet() -> str:
+    """Zeichen der Reihe: Umriss Leipzigs mit seinen 63 Ortsteilen, dunkelblau mit weißen Grenzen."""
+    if not SIGNET.exists():
+        import matplotlib.pyplot as plt
+        fig, ax = plt.subplots(figsize=(3, 3))
+        places.districts().plot(ax=ax, color="#17447e", edgecolor="white", linewidth=0.35)
+        ax.set_axis_off()
+        SIGNET.parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(SIGNET, dpi=200, transparent=True, bbox_inches="tight", pad_inches=0)
+        plt.close(fig)
+    return base64.b64encode(SIGNET.read_bytes()).decode()
+
+
 def cover_page(f: Facts, at: dict) -> str:
+    image = base64.b64encode(titelbild.titelbild().read_bytes()).decode()
+    return f"""<section class="page cover">
+  <div class="bild" style="background-image: url(data:image/jpeg;base64,{image})">
+    <div class="nennung">{titelbild.NENNUNG}</div></div>
+  <div class="balken"></div>
+  <div class="text">
+    <div class="reihe"><img src="data:image/png;base64,{_signet()}"><span>{SERIES} <small>· Nr. {SERIES_NO}</small></span></div>
+    <h1>{TITLE.replace(" Leipziger", "<br>Leipziger")}</h1>
+    <p class="subtitle">{SUBTITLE}</p>
+    <div class="autor"><b>{AUTHOR}</b> · Master Data Science, Universität Leipzig</div>
+  </div>
+  <div class="meta"><div><b>Ausgabe</b>{EDITION}</div>
+    <div><b>Daten</b>Fahrplan des MDV (Stand {f.feed_date}), Zensus 2022, OpenStreetMap</div>
+    <div><b>Projekt</b>unabhängiges Studienprojekt</div></div>
+</section>"""
+
+
+def contents_page(f: Facts, at: dict) -> str:
     parts = list(dict.fromkeys(part for _, part, _, _ in CHAPTERS))
     flow = "".join(  # zwei Spalten, die der Browser ausgleicht (Teile dürfen umbrechen)
         f"<h3>{part}</h3>" + "".join(
@@ -404,15 +460,10 @@ def cover_page(f: Facts, at: dict) -> str:
             f'<span class="what">{what}</span></span></div>'
             for key, chapter_part, title, what in CHAPTERS if chapter_part == part)
         for part in parts)
-    toc = f'<div class="flow">{flow}</div>'
-    return f"""<section class="page cover">
-  <div class="kicker"><span>Bus und Bahn in Leipzig bei Nacht</span><span class="right">Bericht · Fahrplanstand {f.feed_date}</span></div>
-  <div class="bar"><span style="background: var(--blue)"></span><span style="background: #9ec5f4"></span>
-    <span style="background: var(--orange)"></span><span style="background: var(--night)"></span></div>
-  <h1>{TITLE}</h1>
-  <p class="subtitle">Wie lange dauern nachts der Heimweg vom Ausgehen und der Weg zu
-  Freunden, ab wann wird es zäh, wen trifft das, und welche Verbesserung im Nachtnetz hilft den
-  meisten Menschen?</p>
+    return f"""<section class="page contents">
+  <div class="kicker"><span>Bus und Bahn in Leipzig bei Nacht</span><span class="right">Bericht</span></div>
+  <h1>Inhalt</h1>
+  <div class="toc" style="margin-top: 0; border-top: .5mm solid var(--ink)"><div class="flow">{flow}</div></div>
   <div class="about">
     <p><b>Was gerechnet wird.</b> Heimwege aus acht Ausgehvierteln und Wege zu Freunden zwischen
     allen 63 Ortsteilen, Stunde für Stunde von abends bis morgens, mit dem Tag als Vergleich.
@@ -424,9 +475,11 @@ def cover_page(f: Facts, at: dict) -> str:
     Stadt, der LVB oder des MDV. Er zeigt, was der Fahrplan verspricht, ohne Fahrgastzahlen und
     Verspätungen (Seite {at["limits"]}).</p>
   </div>
-  <div class="toc"><h2>Inhalt</h2>{toc}</div>
-  <div class="by"><b>Fyn Knorn</b> · Master Data Science, Universität Leipzig<br>
-  Code und alle Tabellen: {REPO} · Fahrplan gültig {f.valid}</div>
+  <div class="zitat"><b>Zitiervorschlag</b><br>Knorn, F. (2026): {TITLE}. {SUBTITLE}. Bericht, Leipzig.
+  Fahrplan gültig {f.valid}. Code und alle Tabellen: {REPO}.<br><br><b>Titelbild</b><br>{titelbild.TITEL}.
+  Foto: {titelbild.AUTOR}, Wikimedia Commons ({titelbild.SEITE}), Lizenz CC BY-SA 3.0, für diesen Bericht
+  zugeschnitten.</div>
+  <footer><span>{TITLE} · Fahrplanstand {f.feed_date}</span><span>2</span></footer>
 </section>"""
 
 
@@ -1084,6 +1137,7 @@ def tech_page(f: Facts, at: dict) -> str:
         ["Einwohner, fünf Altersklassen und Durchschnittsalter je 100-m-Feld, Zensus 2022",
          "Statistische Ämter des Bundes und der Länder, zensus2022.de", "dl-de/by-2-0"],
         ["Bars, Kneipen und Clubs mit Öffnungszeiten", "OpenStreetMap über die Overpass-API, 11.11.2026", "ODbL"],
+        ["Titelbild (zugeschnitten)", f"{titelbild.AUTOR}, Wikimedia Commons (Link auf Seite 2)", "CC BY-SA 3.0"],
     ]
     return _page(f, "tech", f"""
   <h1>Technik und Daten</h1>
@@ -1157,8 +1211,9 @@ def _glue(page: str) -> str:
 
 
 def document(f: Facts) -> str:
-    at = {key: number for number, (key, *_) in enumerate(CHAPTERS, start=2)}
-    pages = [_glue(page) for page in (cover_page(f, at), *[BUILDERS[key](f, at) for key, *_ in CHAPTERS])]
+    at = {key: number for number, (key, *_) in enumerate(CHAPTERS, start=3)}
+    pages = [_glue(page) for page in (cover_page(f, at), contents_page(f, at),
+                                      *[BUILDERS[key](f, at) for key, *_ in CHAPTERS])]
     return (f'<!doctype html><html lang="de"><head><meta charset="utf-8"><title>{TITLE}</title>'
             f"<style>{_font_css()}</style>{OVERFLOW_CHECK}</head><body>{''.join(pages)}</body></html>")
 
