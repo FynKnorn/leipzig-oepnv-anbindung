@@ -75,10 +75,10 @@ body { font: 400 9pt/1.5 Inter, sans-serif; color: var(--ink); background: #dcda
 @media screen { .page { margin: 6mm auto; box-shadow: 0 1mm 4mm rgba(0,0,0,.12); } }
 .page { width: 210mm; height: 297mm; padding: 13mm 16mm 0; position: relative;
         overflow: hidden; background: #fff; break-after: page; }
-.kicker { display: flex; gap: 2.2mm; font: 600 9.2pt Inter; letter-spacing: .06em;
-          text-transform: uppercase; color: var(--blue); }
-.kicker .right { margin-left: auto; color: var(--muted); }
-h1 { font: 700 23pt/1.12 Inter; letter-spacing: -.02em; margin: 4.5mm 0 3mm; }
+.kicker { display: flex; gap: 2.2mm; font: 600 8.4pt Inter; letter-spacing: .1em;
+          text-transform: uppercase; color: var(--navy); }
+.kicker .right { margin-left: auto; font-weight: 500; opacity: .7; }
+h1 { font: 700 20pt/1.12 Inter; letter-spacing: -.025em; margin: 4.5mm 0 3mm; }
 h2 { font: 600 11pt/1.3 Inter; margin: 0 0 2mm; }
 h3 { font: 600 8pt/1.3 Inter; letter-spacing: .06em; text-transform: uppercase;
      color: var(--secondary); margin: 0 0 1.8mm; }
@@ -96,7 +96,8 @@ h1, h2, .lead { text-wrap: balance; }
 figure { margin: 4mm 0 0; }
 figure img { display: block; width: 100%; }
 figcaption { font-size: 6pt; line-height: 1.4; color: var(--muted); margin-top: 1.5mm; }
-h1.fig { font-size: 17pt; line-height: 1.18; margin: 3.5mm 0 2mm; }
+h1.fig { margin-bottom: 2.5mm; }
+.unter { font-size: 12pt; line-height: 1.38; color: var(--secondary); margin: -1mm 0 3mm; text-wrap: balance; }
 h2.fig { font-size: 13pt; line-height: 1.2; margin: 5mm 0 1.5mm; }
 .how { font-size: 8.3pt; line-height: 1.45; color: var(--secondary); margin: 0; max-width: 165mm; }
 .tiles.fig { margin: 4mm 0 0; }
@@ -106,11 +107,12 @@ h2.fig { font-size: 13pt; line-height: 1.2; margin: 5mm 0 1.5mm; }
 .side > * { min-width: 0; }
 .need td:first-child, .race td:nth-child(-n+3) { white-space: nowrap; }
 .side figure { margin: 0; }
-.home figure { margin: 4mm 16mm 0; }
-.need figure { margin: 4mm 18mm 0; }
+.home figure { margin: 4mm 23mm 0; }
+.need figure { margin: 4mm 24mm 0; }
+.tech .cols { margin-top: 3mm; }
 .method figure { margin: 3mm 0 0; }
 .friends figure { margin: 2mm 26mm 0; }
-.measures figure { margin: 3mm 14mm 0; }
+.measures figure { margin: 3mm 26mm 0; }
 .stops figure { margin: 4mm 18mm 0; }
 .stops td:first-child { white-space: nowrap; }
 .cols h3.next { break-before: column; }
@@ -150,7 +152,7 @@ th.num { white-space: normal; }
 .ages td:first-child, .gain td:first-child { white-space: nowrap; }
 .ages th { padding: 0 1mm 1.2mm; }
 .gain table { margin: 2mm 0 1mm; }
-.gain figure { margin: 3mm 6mm 0; }
+.gain figure { margin: 3mm 11mm 0; }
 .check th { padding: 0 1.2mm 1.5mm; }
 .check td:nth-child(-n+3) { white-space: nowrap; }
 .check .tiles { margin: 3mm 0; }
@@ -226,22 +228,22 @@ code { font: 500 7.6pt "Cascadia Mono", Consolas, monospace; background: var(--t
 
 # Schlüssel, Teil, Titel im Inhaltsverzeichnis, worum es geht
 CHAPTERS = [
-    ("people", "Die Stadt und ihre Menschen", "Wohnort und Alter", "Leipzig in 3D, nach Durchschnittsalter"),
-    ("quarters", "Die Stadt und ihre Menschen", "Acht Ausgehviertel", "wo die Lokale sind, wo junge Leute wohnen"),
-    ("network", "Was nachts fährt", "Das Netz bei Tag und Nacht", "was vom Netz übrig bleibt"),
-    ("method", "Was nachts fährt", "Wie eine Reise gerechnet wird", "Tür zu Tür, spontan oder nach Fahrplan"),
-    ("timemap", "Was nachts fährt", "Die Zeitkarte", "Leipzig, verzerrt nach der Reisezeit"),
-    ("profile", "Was nachts fährt", "Der Tag in Stunden", "Reichweite in 30 Minuten, jede Stunde"),
-    ("closing", "Was nachts fährt", "Wann ist Schluss?", "Stunde für Stunde durch drei Nächte"),
-    ("home", "Wege in der Nacht", "Der Heimweg vom Ausgehen", "wie viele in 30 Minuten zu Hause wären"),
-    ("need", "Wege in der Nacht", "Wo der Nachholbedarf liegt", "Rangliste der Verbindungen"),
-    ("race", "Wege in der Nacht", "Bus, Rad oder zu Fuß", "vier Heimwege im Rennen, Gegenprobe"),
-    ("friends", "Wege in der Nacht", "Von Viertel zu Viertel", "wie lange der Weg zu Freunden dauert"),
-    ("ranks", "Wege in der Nacht", "Wer nachts gewinnt und verliert", "Platz am Tag gegen Platz in der Nacht"),
+    ("people", "Die Stadt und ihre Menschen", "Durchschnittsalter der Ortsteile", "Leipzig in 3D, nach Durchschnittsalter"),
+    ("quarters", "Die Stadt und ihre Menschen", "Ausgehviertel und junge Bevölkerung", "wo die Lokale sind, wo junge Leute wohnen"),
+    ("network", "Was nachts fährt", "Bus- und Bahnnetz bei Tag und Nacht", "was vom Netz übrig bleibt"),
+    ("method", "Was nachts fährt", "Berechnung der Reisezeit", "Tür zu Tür, spontan oder nach Fahrplan"),
+    ("timemap", "Was nachts fährt", "Reisezeit ab dem Hauptbahnhof", "Leipzig, verzerrt nach der Reisezeit"),
+    ("profile", "Was nachts fährt", "Erreichbarkeit im Tagesverlauf", "Reichweite in 30 Minuten, jede Stunde"),
+    ("closing", "Was nachts fährt", "Nachtverkehr Stunde für Stunde", "wann der Weg zu Freunden zäh wird"),
+    ("home", "Wege in der Nacht", "Heimweg aus den Ausgehvierteln", "wie viele in 30 Minuten zu Hause wären"),
+    ("need", "Wege in der Nacht", "Nachholbedarf je Verbindung", "Rangliste der Verbindungen"),
+    ("race", "Wege in der Nacht", "Nachtbus, Rad und Fußweg im Vergleich", "vier Heimwege im Rennen, Gegenprobe"),
+    ("friends", "Wege in der Nacht", "Wege zwischen den Ortsteilen", "wie lange der Weg zu Freunden dauert"),
+    ("ranks", "Wege in der Nacht", "Rangfolge der Ortsteile bei Tag und Nacht", "Platz am Tag gegen Platz in der Nacht"),
     ("measures", "Was helfen würde", "Maßnahmen im Nachtnetz", "durchgerechnet mit geändertem Fahrplan"),
-    ("gain", "Was helfen würde", "Wo die meisten profitieren", "Nutzen der Maßnahmen nach Menschen"),
+    ("gain", "Was helfen würde", "Nutzen der Maßnahmen je Ortsteil", "Nutzen der Maßnahmen nach Menschen"),
     ("check", "Einordnung", "Prüfung von Hand", "15 Stichproben gegen die Fahrplanauskunft"),
-    ("limits", "Einordnung", "Was der Bericht nicht kann", "Annahmen und Schwachstellen"),
+    ("limits", "Einordnung", "Grenzen der Auswertung", "Annahmen und Schwachstellen"),
     ("tech", "Einordnung", "Technik und Daten", "Rechenweg, Quellen, Lizenzen"),
     ("ages", "Anhang", "Alle 63 Ortsteile auf einen Blick", "Alter, Nacht, Schluss und Nutzen"),
 ]
@@ -299,11 +301,12 @@ def draw_figures(groups: list[str] | None = None) -> None:
         plots.REPORT = None
 
 
-def _head(f: "Facts", name: str, level: int = 1) -> str:
-    """Überschrift, Lesehilfe und Kacheln einer Abbildung, wie die Abbildung selbst sie sonst trägt."""
+def _head(f: "Facts", name: str) -> str:
+    """Kernaussage (als Untertitel), Lesehilfe und Kacheln einer Abbildung, wie die Abbildung selbst sie
+    sonst trägt. Den sachlichen Titel setzt der Seitenrahmen."""
     head = f.heads[name]
     cells = _tiles([(value, label) for value, label in head["kacheln"]], cls="fig") if head["kacheln"] else ""
-    return (f'<h{level} class="fig">{html.escape(head["titel"])}</h{level}>'
+    return (f'<p class="unter">{html.escape(head["titel"])}</p>'
             f'<p class="how">{html.escape(head["lesehilfe"])}</p>{cells}')
 
 
@@ -415,8 +418,8 @@ class Facts:
 
 def _page(f: Facts, key: str, body: str, at: dict) -> str:
     part, title = next((part, title) for k, part, title, _ in CHAPTERS if k == key)
-    return (f'<section class="page {key}"><div class="kicker"><span>{title}</span>'
-            f'<span class="right">{part}</span></div>{body}'
+    return (f'<section class="page {key}"><div class="kicker"><span>{part}</span></div>'
+            f'<h1>{title}</h1>{body}'
             f"<footer><span>{TITLE} · Fahrplanstand {f.feed_date}</span>"
             f"<span>{at[key]}</span></footer></section>")
 
@@ -570,7 +573,7 @@ def ages_page(f: Facts, at: dict) -> str:
     head = ["Ortsteil", "Ø Alter", "18–29 %", "nachts Min.", "Schluss", "Takt 30"]
     half = (len(rows) + 1) // 2
     return _page(f, "ages", f"""
-  <h1>Alle 63 Ortsteile auf einen Blick</h1>
+  <p class="unter">Alter, Weg zu Freunden, Schluss und Nutzen der Nachtbusse je Ortsteil</p>
   <p class="lead">Zum Nachschlagen, alphabetisch: wie alt die Menschen im Schnitt sind, wie viel
   länger der Weg zu Freunden nachts dauert, ab wann er am Wochenende zäh wird und wie viel
   Nachtbusse alle 30 Minuten brächten. Leipzig im Ganzen: {de(city, 1)} Jahre.</p>
@@ -1045,7 +1048,9 @@ def check_page(f: Facts, at: dict) -> str:
         early = de(off.max()) if off.min() == off.max() else f"{de(off.min())} bis {de(off.max())}"
         clock = lambda column: pd.to_timedelta(c[column] + ":00").dt.total_seconds() / 60  # noqa: E731
         example = c.loc[(clock("modell_ankunft") - clock("modell_fuss_ankunft")).idxmax()]
-        result = (f"""<p class="lead">Stimmt der Reisezeit-Rechner mit der offiziellen Fahrplanauskunft
+        result = (f"""<p class="unter">Der Rechner trifft die Fahrplanauskunft von Halt zu Halt bei
+  {count('urteil', 'gleich')} von {compared} Verbindungen auf die Minute</p>
+  <p class="lead">Stimmt der Reisezeit-Rechner mit der offiziellen Fahrplanauskunft
   überein? {len(c)} Verbindungen, einmal vom Rechner dieses Berichts gerechnet und einmal von
   Hand in der Auskunft des MDV nachgeschlagen: am Tag, am Sonntag und in zwei Nächten, im
   Zentrum, am Rand und quer durch die Stadt.</p>
@@ -1072,12 +1077,11 @@ def check_page(f: Facts, at: dict) -> str:
     {example["modell_fuss_ankunft"]} Uhr.</p>
   </div>""")
     else:
-        result = ("<p class='lead'>Stimmt der Reisezeit-Rechner mit der offiziellen Fahrplanauskunft "
+        result = ("<p class='unter'>Abgleich mit der Fahrplanauskunft des MDV</p><p class='lead'>Stimmt der Reisezeit-Rechner mit der offiziellen Fahrplanauskunft "
                   "überein? Dafür werden 15 Verbindungen von Hand in der Auskunft des MDV "
                   "nachgeschlagen.</p><div class='note'><b>Stand dieses Entwurfs:</b> Der Abgleich "
                   "läuft noch. Sobald die Tabelle vorliegt, steht sie auf dieser Seite.</div>")
     return _page(f, "check", f"""
-  <h1>Prüfung von Hand</h1>
   {result}""", at)
 
 
@@ -1120,7 +1124,8 @@ def limits_page(f: Facts, at: dict) -> str:
     ]
     cells = "".join(f"<div><b>{head}.</b> {text}</div>" for head, text in items)
     return _page(f, "limits", f"""
-  <h1>Was der Bericht nicht kann</h1>
+  <p class="unter">Gerechnet mit dem Soll-Fahrplan und geschätzten Fußwegen: gut für Vergleiche,
+  nicht für einzelne Fahrten</p>
   <p class="lead">Jede Zahl in diesem Bericht ist gerechnet, nicht gezählt. Diese Seite sagt,
   welche Annahmen darin stecken und in welche Richtung sie das Ergebnis verschieben.</p>
   <div class="terms" style="font-size: 8.5pt">{cells}</div>
@@ -1140,7 +1145,7 @@ def tech_page(f: Facts, at: dict) -> str:
         ["Titelbild (zugeschnitten)", f"{titelbild.AUTOR}, Wikimedia Commons (Link auf Seite 2)", "CC BY-SA 3.0"],
     ]
     return _page(f, "tech", f"""
-  <h1>Technik und Daten</h1>
+  <p class="unter">Alles aus offenen Daten, jeder Schritt mit einem Befehl nachzurechnen</p>
   <div class="cols">
     <h3>Der Reisezeit-Rechner</h3>
     <p>Das Verfahren heißt Connection Scan. Der Fahrplan wird in einzelne Verbindungen zerlegt
@@ -1198,6 +1203,14 @@ BUILDERS = {"method": method_page, "network": network_page,
             "check": check_page, "limits": limits_page, "tech": tech_page}
 
 
+def _bindestriche(seite: str) -> str:
+    """In Titeln und Untertiteln Wörter mit Bindestrich nicht trennen („Stadt-Median“, „SGB-II-Quote“)."""
+    def h1(m: re.Match) -> str:
+        return re.sub(r">([^<>]*)<", lambda t: ">" + re.sub(
+            r"(\S*\w-\w\S*)", r'<span style="white-space: nowrap">\1</span>', t[1]) + "<", m[0])
+    return re.sub(r"<h1[^>]*>.*?</h1>|<p class=\"unter\">.*?</p>", h1, seite, flags=re.S)
+
+
 def _glue(page: str) -> str:
     """Geschützte Leerzeichen, damit keine Zeile mit „%“, „Uhr“ oder einer Seitenzahl beginnt.
     Nur im Text: Was in spitzen Klammern steht (Tags, Stilangaben, Bilder), bleibt, wie es ist."""
@@ -1206,13 +1219,14 @@ def _glue(page: str) -> str:
         part = re.sub(r"(\d) (%|(Uhr|Minuten|Gehminuten|Min\.|km/h|km|m|Prozentpunkte|Einwohner|Menschen|Fahrten|Jahre|Jahren)\b)",
                       "\\1\u00a0\\2", part)
         part = re.sub(r"\b(Seite|Platz|Linie|Verbindung|bis|von|ab|um) (\d)", "\\1\u00a0\\2", part)
+        part = re.sub(r"(?<=\d\.) (?=\w)|(?<=\d) (?=bis\b)", "\u00a0", part)  # „jeder 4. Weg“, „10 bis 20“
         return part.replace(" → ", "\u00a0→ ")
     return re.sub(r">[^<>]+<", text, page)
 
 
 def document(f: Facts) -> str:
     at = {key: number for number, (key, *_) in enumerate(CHAPTERS, start=3)}
-    pages = [_glue(page) for page in (cover_page(f, at), contents_page(f, at),
+    pages = [_bindestriche(_glue(page)) for page in (cover_page(f, at), contents_page(f, at),
                                       *[BUILDERS[key](f, at) for key, *_ in CHAPTERS])]
     return (f'<!doctype html><html lang="de"><head><meta charset="utf-8"><title>{TITLE}</title>'
             f"<style>{_font_css()}</style>{OVERFLOW_CHECK}</head><body>{''.join(pages)}</body></html>")
