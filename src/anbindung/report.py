@@ -34,7 +34,7 @@ TITLE = "Nächtliche Erreichbarkeit der Leipziger Ortsteile 2026"
 SUBTITLE = ("Nachts mit Bus und Bahn: Heimwege vom Ausgehen und Wege zu Freunden, Stunde für Stunde, "
             "wo es zäh wird und welche Verbesserung im Nachtnetz den meisten Menschen hilft")
 AUTHOR, EDITION = "Fyn Knorn", "November 2026"
-SERIES, SERIES_NO = "Leipzig in Daten", 2  # gemeinsames Titelblatt aller Berichte, je Bericht ein Foto
+SERIES, SERIES_NO = "Leipzig in Daten", 3  # gemeinsames Titelblatt aller Berichte, je Bericht ein Foto
 SIGNET = plots.REPORT_DIR / "signet.png"  # Zeichen der Reihe: Leipzig mit seinen 63 Ortsteilen
 REPO = "github.com/FynKnorn/leipzig-oepnv-anbindung"
 HEADS_FILE = plots.REPORT_DIR / "koepfe.json"  # was die Abbildungen ohne Kopf weglassen
