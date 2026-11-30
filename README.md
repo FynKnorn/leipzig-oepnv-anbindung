@@ -1,4 +1,4 @@
-# leipzig-oepnv-anbindung
+# Nachts mit Bus und Bahn: Wie gut ist Leipzig angebunden?
 
 *Wie kommt man in Leipzig nachts mit Bus und Bahn von einem Viertel ins andere?* Aus dem
 Soll-Fahrplan des MDV (LVB, S-Bahn, Regionalbus) wird berechnet, wie lange der Heimweg vom
